@@ -5,6 +5,8 @@ A small clinic queue system with two screens:
 - **Registration / Doctor interface** (`/doctor/`): register a patient with name and mobile number, get an appointment number, see all appointments, call a patient, recall them, and mark them completed. Appointments are stored in a JSON file.
 - **Display interface** (`/display/`): a waiting-room screen that shows the currently called appointment (number and patient name), who is next, and the latest status changes. It updates in real time and plays a chime plus a spoken announcement when a new appointment is called.
 
+**Repository:** https://github.com/adityasingh0770/appointment-notification-system
+
 Built with Node.js, plain HTML/CSS/JavaScript and KeshavSoft libraries (see [KeshavSoft libraries used](#keshavsoft-libraries-used)).
 
 | Doctor interface | Display interface |
@@ -20,8 +22,8 @@ More screenshots are in [`screenshots/`](screenshots/): the home page and the di
 Requires **Node.js 20.6 or newer**, npm and Git. `npm install` fetches `ws-primitive-bindings` straight from GitHub because it is not published on npm.
 
 ```bash
-git clone <this-repo-url>
-cd <repo-folder>
+git clone https://github.com/adityasingh0770/appointment-notification-system.git
+cd appointment-notification-system
 npm install
 npm start
 ```
