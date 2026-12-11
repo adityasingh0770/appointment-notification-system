@@ -192,6 +192,9 @@ The browser loads the KeshavSoft packages without a bundler. `app.js` serves the
 | --- | --- |
 | `hono`, `@hono/node-server` | The web framework the JSON API Builder generates code for. `serve()` also returns the Node HTTP server that the WebSocket server attaches to. |
 | `ws` | WebSocket **server** for Node.js. Node has no built-in WebSocket server, and the KeshavSoft `ws-primitive-bindings` package is browser/client-side only. |
+| `@fontsource-variable/dm-sans` | The **DM Sans** font files (one variable `.woff2`). Served locally from `/vendor/` like the KeshavSoft packages, so a clinic display with no internet still gets the right font. No KeshavSoft package provides fonts. |
+
+Styling and animations are plain CSS in `public/css/styles.css`: no CSS or animation framework. The render code animates only what changed (a new row, a changed status, a new call, a changed count), so live updates don't replay animations across the whole screen, and everything respects the OS "reduce motion" setting.
 
 Sound uses only browser APIs (Web Audio for the chime, `speechSynthesis` for the spoken announcement), so there are no audio files or audio libraries.
 

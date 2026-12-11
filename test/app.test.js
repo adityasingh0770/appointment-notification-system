@@ -123,4 +123,6 @@ test("serves both interfaces and only whitelisted vendor packages", async () => 
     assert.equal((await fetch(`http://localhost:${PORT}/display/`)).status, 200);
     assert.equal((await fetch(`http://localhost:${PORT}/vendor/ws-primitive-bindings/src/index.js`)).status, 200);
     assert.equal((await fetch(`http://localhost:${PORT}/vendor/ws/package.json`)).status, 404);
+    assert.equal((await fetch(`http://localhost:${PORT}/vendor/@fontsource-variable/dm-sans/index.css`)).status, 200);
+    assert.equal((await fetch(`http://localhost:${PORT}/vendor/@fontsource-variable/../ws/package.json`)).status, 404);
 });

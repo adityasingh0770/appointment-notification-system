@@ -17,13 +17,15 @@ const rootDir = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(rootDir, "public");
 const nodeModulesDir = path.join(rootDir, "node_modules");
 
-// Browser-side KeshavSoft packages exposed to the pages (see the import map in the HTML).
-const VENDOR_PACKAGES = new Set([
+// Browser-side packages exposed to the pages: the KeshavSoft modules (see the import
+// map in the HTML) and the DM Sans font, served locally so screens work offline.
+const VENDOR_PACKAGES = [
   "dom-primitive-bindings",
   "dom-primitive-controller",
   "dom-primitive-engine",
-  "ws-primitive-bindings"
-]);
+  "ws-primitive-bindings",
+  "@fontsource-variable/dm-sans"
+];
 
 // Make sure the JSON data file exists before the first request.
 const dataFile = fileURLToPath(dataUrl);
@@ -44,8 +46,9 @@ app.use("*", async (c, next) => {
   if (!c.req.path.startsWith("/api/")) c.res.headers.set("Cache-Control", "no-cache");
 });
 
-app.use("/vendor/:pkg/*", async (c, next) => {
-  if (!VENDOR_PACKAGES.has(c.req.param("pkg"))) return c.notFound();
+app.use("/vendor/*", async (c, next) => {
+  const allowed = VENDOR_PACKAGES.some(pkg => c.req.path.startsWith(`/vendor/${pkg}/`));
+  if (!allowed) return c.notFound();
   return serveStatic({
     root: nodeModulesDir,
     rewriteRequestPath: p => p.replace(/^\/vendor/, "")

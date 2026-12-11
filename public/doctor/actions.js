@@ -15,6 +15,15 @@ function showToast(message) {
     showToast.timer = setTimeout(() => { toast.hidden = true; }, 4000);
 }
 
+/** Briefly shakes an invalid field and focuses it. */
+function shake(input) {
+    input.classList.remove("shake");
+    void input.offsetWidth; // restart the animation
+    input.classList.add("shake");
+    input.addEventListener("animationend", () => input.classList.remove("shake"), { once: true });
+    input.focus();
+}
+
 function setFormMessage(text, kind) {
     const el = document.getElementById("formMessage");
     el.textContent = text;
@@ -48,8 +57,14 @@ export const actions = {
         const patientName = form.patientName.value.trim();
         const mobileNumber = form.mobileNumber.value.trim();
 
-        if (patientName.length < NAME_MIN) return setFormMessage("Please enter the patient's name.", "error");
-        if (!MOBILE_PATTERN.test(mobileNumber)) return setFormMessage("Mobile number must be 10 digits.", "error");
+        if (patientName.length < NAME_MIN) {
+            shake(form.patientName);
+            return setFormMessage("Please enter the patient's name.", "error");
+        }
+        if (!MOBILE_PATTERN.test(mobileNumber)) {
+            shake(form.mobileNumber);
+            return setFormMessage("Mobile number must be 10 digits.", "error");
+        }
 
         const submit = form.querySelector("button[type=submit]");
         submit.disabled = true;
