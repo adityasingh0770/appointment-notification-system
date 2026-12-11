@@ -4,15 +4,17 @@
 
 export const DEFAULT_CONSULT_MINUTES = 5;
 const SAMPLE_SIZE = 10;          // last N completed consultations
+const MIN_CONSULT_MINUTES = 1;   // shorter ones are mis-clicks or demo clicks, not consultations
 const MAX_CONSULT_MINUTES = 120; // ignore obviously stale ones (left open over lunch)
+const MIN_SAMPLES = 3;           // keep the default until there are a few real consultations
 
 const minutesBetween = (from, to) => (Date.parse(to) - Date.parse(from)) / 60000;
 
 /**
  * Typical consultation length in minutes: the median of the last 10 completed
  * consultations (calledAt -> completedAt). A median ignores the odd very short
- * one (e.g. a recall refreshed calledAt) or very long one. Falls back to the
- * default until there is history.
+ * one (e.g. a recall refreshed calledAt) or very long one. Consultations under a
+ * minute are ignored, and the default is used until there are at least 3 real ones.
  */
 export function consultMinutes(appointments, fallback = DEFAULT_CONSULT_MINUTES) {
     const durations = appointments
@@ -20,10 +22,10 @@ export function consultMinutes(appointments, fallback = DEFAULT_CONSULT_MINUTES)
         .sort((a, b) => b.completedAt.localeCompare(a.completedAt))
         .slice(0, SAMPLE_SIZE)
         .map(a => minutesBetween(a.calledAt, a.completedAt))
-        .filter(m => m > 0 && m <= MAX_CONSULT_MINUTES)
+        .filter(m => m >= MIN_CONSULT_MINUTES && m <= MAX_CONSULT_MINUTES)
         .sort((a, b) => a - b);
 
-    if (durations.length === 0) return fallback;
+    if (durations.length < MIN_SAMPLES) return fallback;
     const mid = Math.floor(durations.length / 2);
     const median = durations.length % 2 ? durations[mid] : (durations[mid - 1] + durations[mid]) / 2;
     return Math.max(1, Math.round(median));
@@ -33,7 +35,9 @@ export function consultMinutes(appointments, fallback = DEFAULT_CONSULT_MINUTES)
  * Waiting patients in calling order:
  *  1. priority patients (senior citizen / pregnant / emergency) first,
  *  2. then by the time they joined the queue: registration time, or the time
- *     they were skipped (a skipped patient goes behind everyone already waiting).
+ *     they were skipped. So a skipped patient goes to the back of their group:
+ *     behind everyone already waiting, except that priority patients stay ahead
+ *     of non-priority ones.
  * Rows saved before these features existed simply have no priority / requeuedAt.
  */
 export function orderWaiting(appointments) {

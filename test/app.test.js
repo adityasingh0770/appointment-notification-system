@@ -191,3 +191,18 @@ test("wait estimates use the median consultation time", async () => {
     assert.equal(state.consultMinutes, 6);
     assert.deepEqual(state.queue.map(q => [q.appointmentNo, q.position, q.etaMinutes]), [[5, 1, 4], [6, 2, 10]]);
 });
+
+test("wait estimates ignore sub-minute consultations and need 3 real ones", async () => {
+    const { consultMinutes, DEFAULT_CONSULT_MINUTES } = await import("../public/js/shared/queue.js");
+    const done = (start, seconds) => ({
+        status: "Completed",
+        calledAt: new Date(start).toISOString(),
+        completedAt: new Date(start + seconds * 1000).toISOString()
+    });
+    const t = Date.parse("2026-12-12T10:00:00Z");
+    // Clicked through in seconds (a demo or mis-click): not real consultations.
+    assert.equal(consultMinutes([done(t, 3), done(t + 60000, 16), done(t + 120000, 40)]), DEFAULT_CONSULT_MINUTES);
+    // Only two real ones: still the default.
+    assert.equal(consultMinutes([done(t, 480), done(t + 600000, 540)]), DEFAULT_CONSULT_MINUTES);
+    assert.equal(consultMinutes([done(t, 480), done(t + 600000, 540), done(t + 1200000, 600)]), 9);
+});
