@@ -70,6 +70,4 @@ export function startServer(port = Number(process.env.PORT ?? 3000)) {
   return server;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  startServer(Number(process.env.PORT ?? 3000));
-}
+startServer(Number(process.env.PORT ?? 3000));

@@ -193,9 +193,10 @@ The browser loads the KeshavSoft packages without a bundler. `app.js` serves the
 
 Sound uses only browser APIs (Web Audio for the chime, `speechSynthesis` for the spoken announcement), so there are no audio files or audio libraries.
 
+Also from **[`json-api-builder-orchestrator`](https://github.com/keshavsoft/json-api-builder-orchestrator)**: the ESTree templates in `scaffold/input/source-of-truth/templates/` (`routes.estree.json`, `end-points.estree.json`) come from its v3 test input, and `scaffold/scaffold.js` follows its `src/v3/index.js` stage order. Its published CLI (npm 1.2.3) crashes (see Debugging notes), so the stages are called directly instead of through `npx json-api-builder-orchestrator`.
+
 ### Explored but not used
 
-- **`json-api-builder-orchestrator` (npm 1.2.3)**: its CLI crashes (see Debugging notes), so the same stage sequence is called directly in `scaffold/scaffold.js`. That sequence mirrors the orchestrator repository's own `src/v3/index.js`.
 - **`json-to-dom-table` / `json-renderers-build-table`**: config-driven table renderers. The appointments table needs per-row action buttons that depend on status, plus status badges, and these packages' configuration for that was unclear in the time available. The table is a short template in `doctor/render.js`, and its buttons still go through dom-primitive-bindings and dom-primitive-controller.
 - **`appointment-notifier*`, `appointment-booking`**: complete KeshavSoft queue apps. I read them for context only and did not reuse their code, because rule 4 forbids a ready-made appointment application.
 

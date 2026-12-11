@@ -13,9 +13,10 @@ export default async function create(c) {
   return withWriteLock(async () => {
     const rows = JSON.parse(await readFile(dataUrl, "utf8"));
     const lastNo = rows.reduce((max, item) => Math.max(max, Number(item.appointmentNo) || 0), 0);
+    const lastId = rows.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0);
 
     const row = {
-      id: Date.now(),
+      id: Math.max(Date.now(), lastId + 1), // unique even for two requests in the same millisecond
       appointmentNo: lastNo + 1,
       patientName: value.patientName,
       mobileNumber: value.mobileNumber,
