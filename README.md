@@ -41,7 +41,7 @@ Open the Display in a second window, another browser tab or a TV on the same net
 Other commands:
 
 ```bash
-npm test            # end-to-end tests: REST API + WebSocket broadcast (uses a temporary data file)
+npm test            # REST API, WebSocket and display-notification regression tests
 npm run scaffold    # re-run the KeshavSoft JSON API Builder stages into scaffold/output (see below)
 ```
 
@@ -61,7 +61,7 @@ Settings, all optional:
 1. On the **Doctor** screen, enter the patient's name and 10-digit mobile number and click **Register**. The patient gets the next appointment number (#1, #2, …) with status **Waiting**.
 2. Click **Call** on a row, or **Call next** (it follows the queue order: priority first, skipped patients last). The appointment becomes **Called**. Every Display screen shows it immediately, flashes, chimes, and reads out "Appointment number 3. Arjun Reddy, please proceed to the doctor."
 3. **Recall** calls the same patient again, so the display announces them again.
-4. **Complete** (or **Mark completed**) sets the status to **Completed**. The display keeps showing that appointment, greyed out under "Last called", until the next call.
+4. **Complete** (or **Mark completed**) sets the status to **Completed**. If another appointment is still Called, the display returns to it silently. Otherwise it shows the last called appointment with its latest status.
 5. **Delete** removes an appointment after a confirmation. **Call again** re-calls a completed patient. The **Show** filter limits the table to one status.
 6. Tick **Priority** when registering a senior citizen, pregnant or emergency patient: they go to the front of the queue. **Skip** sends a called patient who did not turn up to the back of the queue. The **Est. wait** column and the display's "Up next" list show each waiting patient's place and estimated wait. See [Extra features](#extra-features-beyond-the-brief).
 
@@ -98,7 +98,7 @@ Browser: Doctor (/doctor/)                         Browser: Display (/display/) 
 2. `dom-primitive-controller` uses `js/shared/control-instructions.json` (`closest(".ks-control")`) to find the button that was clicked. Its `data-action` and `data-id` say what to do.
 3. The browser sends `PUT /api/v1/appointments/:id` with `{ "status": "Called" }`. The update handler sets `calledAt` and writes the JSON file.
 4. The `broadcastAfterChange` middleware sees a successful write and sends `{ type: "state", appointments, current, lastCalled }` to every WebSocket client.
-5. On every screen, ws-primitive-bindings routes the message (`type: "state"`) to `onState`. The doctor table and the display re-render. The display compares `id + calledAt` with the previous call and plays the sound only when it changed.
+5. On every screen, ws-primitive-bindings routes the message (`type: "state"`) to `onState`. The doctor table and the display re-render. The display remembers each patient's `calledAt` and announces only a new call or recall. Returning to an older patient after completing, skipping or deleting the latest one stays silent.
 
 ### Design decisions
 
@@ -106,6 +106,7 @@ Browser: Doctor (/doctor/)                         Browser: Display (/display/) 
 - **The REST API is the only way to change data.** The WebSocket only carries updates out to the screens, and the CRUD handlers know nothing about WebSockets: one middleware does the broadcasting.
 - **The current appointment** is the one with status `Called` and the latest `calledAt`. Calling a new patient does not complete the previous one automatically; the doctor marks it Completed. A recall refreshes `calledAt`, so it counts as a new call and is announced again.
 - **No sound on page load.** The first snapshot after the display loads restores the screen silently, so refreshing a display does not repeat the last announcement.
+- **Announcements follow the current call.** Muting, changing or completing the current call cancels pending speech and any active announcement. Rapid calls replace the previous announcement, so an earlier patient's name is not spoken after the display has moved on. A disconnect cancels the announcement too.
 - **Writes happen one at a time.** Handlers read, modify and write the JSON file. `withWriteLock` (in `api/v1/appointments/rules.js`) runs those steps one request at a time, so two simultaneous registrations cannot overwrite each other or get the same number.
 - **Validation on both sides.** The name must be 2–60 characters (extra spaces are trimmed). The mobile must be exactly 10 digits (spaces and dashes are removed). Status must be Waiting, Called or Completed. Only name, mobile, priority and status can be changed through the API (plus `skip`); `id`, `appointmentNo` and the timestamps are set by the server.
 - **Auto-reconnect.** If the server restarts, screens show "Reconnecting…", retry with backoff (1s → 10s) and resync automatically.
@@ -159,11 +160,13 @@ public/
   js/shared/                   api.js (REST), live-connection.js (WS + reconnect), format.js, control-instructions.json,
                                queue.js (queue order + wait estimates; also imported by the server)
   doctor/                      index.html, main.js, bindings.json, actions.js, ws-bindings.json, ws-actions.js, state.js, render.js
-  display/                     index.html, main.js, bindings.json, actions.js, ws-bindings.json, ws-actions.js, render.js, notify.js
+  display/                     index.html, main.js, bindings.json, actions.js, ws-bindings.json, ws-actions.js, render.js, notify.js,
+                               call-tracker.js (new calls versus previously seen calls)
 scaffold/
   input/                       JSON API Builder specs: api.json, tree.json, ESTree templates, seed data
   scaffold.js                  runs the generator stages → scaffold/output
 test/app.test.js               end-to-end tests
+test/display.test.js           call detection, refresh recovery and audio cancellation regressions
 screenshots/
 ```
 
@@ -259,7 +262,7 @@ How they are built:
 
 ## Testing
 
-`npm test` starts the real server on port 3987 with a temporary data file and checks:
+`npm test` runs the server and display tests. The server tests start the real server on port 3987 with a temporary data file and check:
 
 - sequential appointment numbers, trimmed input and saving to the JSON file
 - validation errors (400) and unknown ids (404)
@@ -269,5 +272,7 @@ How they are built:
 - a priority patient registered later is first in the queue; a non-boolean `priority` is rejected
 - skip sends a patient to the back of the queue as Waiting with `skipCount`; a Completed appointment cannot be skipped (409)
 - wait estimates: consultations of 4, 6 and 20 minutes give a typical consultation of 6 minutes, and the queue's estimates follow from it; sub-minute consultations or fewer than 3 fall back to the default
+
+Display regression tests also check silent refresh recovery (including older calls hidden behind the current patient), one announcement per new call or recall, silent fallback after completion/skip/delete, reconnect snapshots, muting before delayed speech, replacing rapid calls, stopping active speech and bilingual announcements. They use fake audio hardware and controlled timers, so they need no speakers or installed voices.
 
 I also tested manually in the browser with the doctor and display screens open side by side: registration with validation, call, recall, complete, delete, the filter, the announcement firing once per call, display refresh recovery, and auto-reconnect after a server restart.

@@ -4,6 +4,8 @@
 let audioContext = null;
 let soundEnabled = false;
 let hindi = false;   // also announce in Hindi (bilingual mode)
+let speechTimer = null;
+const chimeNodes = new Set();
 
 export const isHindiOn = () => hindi;
 export const setHindi = (on) => { hindi = on; };
@@ -23,7 +25,20 @@ export function enableSound() {
 
 export function disableSound() {
     soundEnabled = false;
+    cancelAnnouncement();
+}
+
+/** Stop pending speech, a spoken announcement and any chime still playing. */
+export function cancelAnnouncement() {
+    clearTimeout(speechTimer);
+    speechTimer = null;
     window.speechSynthesis?.cancel();
+    for (const { oscillator, gain } of chimeNodes) {
+        oscillator.stop();
+        oscillator.disconnect();
+        gain.disconnect();
+    }
+    chimeNodes.clear();
 }
 
 /** Two-tone "ding-dong" chime. */
@@ -38,6 +53,13 @@ function playChime() {
         gain.gain.exponentialRampToValueAtTime(0.4, now + offset + 0.02);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.6);
         oscillator.connect(gain).connect(audioContext.destination);
+        const nodes = { oscillator, gain };
+        chimeNodes.add(nodes);
+        oscillator.onended = () => {
+            chimeNodes.delete(nodes);
+            oscillator.disconnect();
+            gain.disconnect();
+        };
         oscillator.start(now + offset);
         oscillator.stop(now + offset + 0.65);
     });
@@ -45,7 +67,7 @@ function playChime() {
 
 /** Speaks the lines one after another; [text, lang, voice?] each. */
 function speak(lines) {
-    if (!("speechSynthesis" in window)) return;
+    if (!soundEnabled || !("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
     for (const [text, lang, voice] of lines) {
         const utterance = new SpeechSynthesisUtterance(text);
@@ -62,10 +84,14 @@ function speak(lines) {
  */
 export function announce(appointment) {
     if (!soundEnabled || !audioContext) return;
+    cancelAnnouncement();
     playChime();
     const { appointmentNo, patientName } = appointment;
     const lines = [[`Appointment number ${appointmentNo}. ${patientName}, please proceed to the doctor.`, "en-IN"]];
     const voice = hindi && hindiVoice();
     if (voice) lines.push([`अपॉइंटमेंट नंबर ${appointmentNo}. ${patientName}, कृपया डॉक्टर के पास जाइए।`, "hi-IN", voice]);
-    setTimeout(() => speak(lines), 1000);
+    speechTimer = setTimeout(() => {
+        speechTimer = null;
+        speak(lines);
+    }, 1000);
 }
