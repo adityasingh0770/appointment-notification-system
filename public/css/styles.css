@@ -463,3 +463,54 @@ body.bilingual p.hi-only { display: block; }
 #nowLabelHi { margin-top: 6px; letter-spacing: 0.08em; font-size: 1.05rem; }
 .hi-line { display: block; margin-top: 6px; font-size: 0.95em; opacity: 0.85; }
 .queue-list .hi-line { font-size: 0.8em; }
+
+/* Clinic operations, private tickets and staff access. */
+[hidden] { display: none !important; }
+.access-card { max-width: 440px; margin: 10vh auto; padding: 32px; border-radius: 24px; background: #fff; color: #17233b; box-shadow: 0 20px 70px #10234a20; }
+.access-card h1 { margin: 20px 0 10px; font-size: 1.7rem; }
+.access-card p { line-height: 1.6; }
+.access-card .brand-mark { display: inline-grid; }
+.operations-card { min-width: 0; }
+.operations-grid { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.operations-card h2 { margin-bottom: 12px; }
+.operations-list { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow-y: auto; }
+.screen-row, .activity-row { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid #e7ebf3; }
+.screen-row > div, .activity-row > div { display: grid; gap: 4px; min-width: 0; }
+.screen-result { text-align: right; justify-items: end; font-size: .84rem; }
+.delivery-summary { font-size: 1.05rem; font-weight: 700; color: #15755c; }
+.delivery-summary.attention { color: #a65c08; }
+.small-note { font-size: .82rem; line-height: 1.6; }
+.share-dialog { border: 0; border-radius: 24px; padding: 28px; max-width: min(520px, calc(100vw - 32px)); color: #17233b; box-shadow: 0 30px 100px #0b173650; }
+.share-dialog::backdrop { background: #08142cc0; backdrop-filter: blur(5px); }
+.share-dialog img { display: block; margin: 16px auto; max-width: 100%; height: auto; }
+.share-dialog p { line-height: 1.6; }
+.share-dialog input { width: 100%; box-sizing: border-box; }
+.share-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.ticket-page { background: #eff3fb; color: #17233b; }
+.ticket-shell { max-width: 650px; padding: 24px 18px 50px; margin: 0 auto; }
+.ticket-shell .topbar { align-items: center; gap: 12px; }
+.ticket-shell h1 { font-size: 1.2rem; }
+.ticket-hero { text-align: center; margin: 24px 0 16px; padding: 36px 20px; border: 2px solid transparent; }
+.ticket-eyebrow { letter-spacing: .15em; color: #64748b; font-size: .8rem; font-weight: 700; }
+.ticket-number { font-size: clamp(5rem, 19vw, 8rem); line-height: 1.2; font-weight: 800; color: #4255f5; }
+.ticket-hero.is-your-turn { background: #e9fbf2; border-color: #259a6e; }
+.ticket-hero.is-your-turn .ticket-number { color: #147854; }
+.ticket-hero p { line-height: 1.6; }
+.ticket-metrics { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; padding: 24px 10px; gap: 10px; }
+.ticket-metrics div { display: grid; gap: 8px; }
+.ticket-metrics strong { font-size: 1.45rem; }
+.ticket-metrics span { font-size: .78rem; color: #64748b; }
+.ticket-help { margin-top: 16px; text-align: center; }
+.ticket-help p { line-height: 1.6; }
+@media (max-width: 640px) {
+  .access-card { margin: 6vh 16px; }
+  .operations-grid { grid-template-columns: 1fr; }
+  .topbar-right { flex-wrap: wrap; }
+  .screen-row, .activity-row { gap: 8px; }
+}
+@media print {
+  body.doctor .page > :not(#shareDialog) { display: none !important; }
+  body.doctor .page { padding: 0; }
+  .share-dialog { position: static; width: 75mm; max-width: 100%; margin: 0 auto; padding: 12px; box-shadow: none; }
+  .share-dialog::backdrop, .share-buttons, #shareUrl, label[for=shareUrl] { display: none !important; }
+}

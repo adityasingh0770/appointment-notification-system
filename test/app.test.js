@@ -15,17 +15,18 @@ const PORT = 3987;
 const BASE = `http://localhost:${PORT}/api/v1/appointments`;
 const dataFile = path.join(os.tmpdir(), `appointments-test-${process.pid}.json`);
 let server;
+let staffCookie = "";
 
 const json = (method, url, body) => fetch(url, {
     method,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", Cookie: staffCookie },
     body: body === undefined ? undefined : JSON.stringify(body)
 }).then(async res => ({ status: res.status, body: await res.json() }));
 
 /** Opens a socket and resolves with a helper that waits for the next "state" message. */
 function openSocket() {
     return new Promise((resolve, reject) => {
-        const ws = new WebSocket(`ws://localhost:${PORT}/ws`);
+        const ws = new WebSocket(`ws://localhost:${PORT}/ws`, { headers: { Cookie: staffCookie } });
         const queue = [];
         const waiters = [];
         ws.on("message", raw => {
@@ -45,15 +46,21 @@ before(async () => {
     fs.writeFileSync(dataFile, "[]\n");
     server = spawn(process.execPath, ["app.js"], {
         cwd: root,
-        env: { ...process.env, PORT: String(PORT), APPOINTMENTS_FILE: dataFile },
+        env: { ...process.env, PORT: String(PORT), APPOINTMENTS_FILE: dataFile, STAFF_PIN: "test-pin-only" },
         stdio: ["ignore", "pipe", "inherit"]
     });
     await new Promise(resolve => server.stdout.on("data", d => { if (String(d).includes("running")) resolve(); }));
+    const login = await fetch(`http://localhost:${PORT}/api/access/login`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: "test-pin-only" })
+    });
+    assert.equal(login.status, 200);
+    staffCookie = login.headers.get("set-cookie").split(";")[0];
 });
 
 after(() => {
     server?.kill();
     fs.rmSync(dataFile, { force: true });
+    fs.rmSync(dataFile + ".access.json", { force: true });
 });
 
 test("registers patients with sequential appointment numbers", async () => {

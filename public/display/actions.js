@@ -3,6 +3,7 @@ import controlInstructions from "../js/shared/control-instructions.json" with { 
 import { control } from "dom-primitive-controller";
 import { enableSound, disableSound, isSoundEnabled, isHindiOn, setHindi, hasHindiVoice } from "./notify.js";
 import { rerender } from "./render.js";
+import { reportScreenStatus } from "./ws-actions.js";
 
 function updateSoundToggle() {
     const toggle = document.getElementById("soundToggle");
@@ -42,6 +43,7 @@ export const actions = {
         if (!button) return;
         clickHandlers[button.dataset.action]?.();
         updateSoundToggle();
+        reportScreenStatus();
     }
 };
 

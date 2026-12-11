@@ -19,7 +19,17 @@
   <script type="module" src="./main.js"></script>
 </head>
 <body class="doctor">
-  <div id="doctorApp" class="page">
+  <section id="staffLogin" class="access-card" hidden>
+    <span class="brand-mark">+</span><h1>Staff sign-in</h1>
+    <p>Enter the clinic PIN shown in the server terminal.</p>
+    <form>
+      <label for="staffPin">Staff PIN</label>
+      <input id="staffPin" name="pin" type="password" autocomplete="current-password" required maxlength="128">
+      <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+      <p id="loginMessage" class="form-message error" role="status"></p>
+    </form>
+  </section>
+  <div id="doctorApp" class="page" hidden>
     <header class="topbar">
       <div class="brand">
         <span class="brand-mark">+</span>
@@ -31,6 +41,8 @@
       <div class="topbar-right">
         <span id="connectionStatus" class="pill offline">Connecting…</span>
         <a class="link-button" href="/display/" target="_blank" rel="noopener">Open display ↗</a>
+        <button class="btn btn-secondary ks-control" type="button" data-action="pairDisplay">Pair display</button>
+        <button class="btn btn-ghost ks-control" type="button" data-action="logout">Sign out</button>
       </div>
     </header>
 
@@ -111,7 +123,34 @@
           </table>
         </div>
       </section>
+      <div class="operations-grid">
+        <section class="card operations-card">
+          <div class="table-header"><h2>Display confirmations</h2><span class="muted">Live</span></div>
+          <p id="deliverySummary" class="delivery-summary" role="status">Waiting for display connections</p>
+          <ul id="displayConnections" class="operations-list"></ul>
+          <p class="muted small-note">Displays report after rendering. Confirmation does not verify the physical screen or speaker.</p>
+        </section>
+        <section class="card operations-card">
+          <h2>Action history</h2>
+          <p class="muted small-note">Undo a recent change within 30 seconds. Another change to that appointment protects it from an older undo.</p>
+          <ol id="activityFeed" class="operations-list"></ol>
+        </section>
+      </div>
     </main>
+
+    <dialog id="shareDialog" class="share-dialog">
+      <h2 id="shareTitle">Share ticket</h2>
+      <p id="shareNote" class="muted"></p>
+      <img id="shareQr" width="240" height="240" alt="QR code">
+      <label for="shareUrl">Private link</label><input id="shareUrl" type="text" readonly>
+      <p id="shareExpiry" class="muted"></p>
+      <div class="share-buttons">
+        <a id="shareOpen" class="btn btn-primary" target="_blank" rel="noopener noreferrer">Open link</a>
+        <button type="button" class="btn btn-secondary ks-control" data-action="copyShare">Copy link</button>
+        <button type="button" class="btn btn-secondary ks-control" data-action="printTicket">Print</button>
+        <button type="button" class="btn btn-secondary ks-control" data-action="closeShare">Close</button>
+      </div>
+    </dialog>
 
     <div id="toast" class="toast" role="alert" hidden></div>
   </div>

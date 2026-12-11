@@ -1,9 +1,12 @@
 # Appointment Registration & Notification System
 
-A small clinic queue system with two screens:
+A small clinic queue system with three interfaces:
 
 - **Registration / Doctor interface** (`/doctor/`): register a patient with name and mobile number, get an appointment number, see all appointments, call a patient, recall them, and mark them completed. Appointments are stored in a JSON file.
 - **Display interface** (`/display/`): a waiting-room screen that shows the currently called appointment (number and patient name), who is next, and the latest status changes. It updates in real time and plays a chime plus a spoken announcement when a new appointment is called.
+- **Private patient ticket** (`/ticket/#<token>`): a QR link showing only that appointment's number, position, estimated wait and live status. It never receives the clinic's patient list, names or mobile numbers.
+
+The doctor console also includes **per-screen display confirmations**, **30-second Undo**, and a **persistent action history**. See the [interview walkthrough](docs/interview-demo.md) for a short demonstration.
 
 **Repository:** https://github.com/adityasingh0770/appointment-notification-system
 
@@ -38,6 +41,10 @@ Then open:
 
 Open the Display in a second window, another browser tab or a TV on the same network (`http://<your-PC-IP>:3000/display/`). Click **Enable sound** on it once, because browsers only play audio after a click on the page.
 
+**Staff sign-in:** enter the random PIN printed in the server terminal when `npm start` runs. Set `STAFF_PIN` in the environment to use your own PIN or passphrase. Staff sessions last 8 hours. Opening a display in the signed-in browser works immediately; for another browser or TV, use **Pair display** and open its one-use link within 5 minutes. A paired display gets read-only access for 30 days and cannot open staff APIs.
+
+**Phone tickets:** open the doctor console using the computer's LAN address before generating a QR ticket, so the QR link is reachable from a phone on the same network. Alternatively set `PUBLIC_BASE_URL` to the reachable clinic URL. `localhost` on a patient's phone points to the phone itself. Keep the server terminal private and use HTTPS for a hosted installation.
+
 Other commands:
 
 ```bash
@@ -51,6 +58,8 @@ Settings, all optional:
 | --- | --- | --- |
 | `PORT` env var | `3000` | HTTP and WebSocket port |
 | `APPOINTMENTS_FILE` env var | `data/appointments.json` | Location of the JSON data file |
+| `STAFF_PIN` env var | Random PIN printed at startup | Staff sign-in; the configured value is not printed |
+| `PUBLIC_BASE_URL` env var | Request origin | Reachable origin used for ticket and display-pairing QR links |
 | `/display/?screen=Hall%20B` | — | Label shown on a display, for clinics with several screens |
 | `/display/?sound=off` | — | Silent display: skips the "Enable sound" prompt |
 
@@ -64,6 +73,9 @@ Settings, all optional:
 4. **Complete** (or **Mark completed**) sets the status to **Completed**. If another appointment is still Called, the display returns to it silently. Otherwise it shows the last called appointment with its latest status.
 5. **Delete** removes an appointment after a confirmation. **Call again** re-calls a completed patient. The **Show** filter limits the table to one status.
 6. Tick **Priority** when registering a senior citizen, pregnant or emergency patient: they go to the front of the queue. **Skip** sends a called patient who did not turn up to the back of the queue. The **Est. wait** column and the display's "Up next" list show each waiting patient's place and estimated wait. See [Extra features](#extra-features-beyond-the-brief).
+7. **Display confirmations** shows which screens reported rendering the current call, their acknowledgement time, connection status and sound setting. A screen going offline keeps its previous receipt visible. These are browser-reported confirmations; they do not verify the physical screen or speaker. Use Recall when you intentionally want a fresh announcement and fresh confirmations.
+8. Use **QR ticket** on a patient row to generate a private link valid for 24 hours. The dialog supports opening, copying and printing it. **Replace ticket** revokes the old link. The patient can enable sound once and keep the page open for a turn announcement; no SMS service or mobile app is needed.
+9. **Action history** records registrations, calls, recalls, edits, skips, completions, removals and reversals. Use **Undo** within 30 seconds to restore the previous appointment state. Undo checks the event ID and revision, so it cannot overwrite a later change by another operator. A reversal stays in history; there is no redo. Removed appointments are hidden from the live queue but retained in the JSON file for history and undo.
 
 ---
 
@@ -96,20 +108,24 @@ Browser: Doctor (/doctor/)                         Browser: Display (/display/) 
 
 1. The doctor clicks **Call**. One delegated `click` listener on `#doctorApp` (dom-primitive-bindings) runs `actions.onClick`.
 2. `dom-primitive-controller` uses `js/shared/control-instructions.json` (`closest(".ks-control")`) to find the button that was clicked. Its `data-action` and `data-id` say what to do.
-3. The browser sends `PUT /api/v1/appointments/:id` with `{ "status": "Called" }`. The update handler sets `calledAt` and writes the JSON file.
+3. The browser sends an authenticated `PUT /api/v1/appointments/:id` with `{ "status": "Called" }`. The update handler sets `calledAt` and a unique `callId`, records the action, and atomically writes the JSON file.
 4. The `broadcastAfterChange` middleware sees a successful write and sends `{ type: "state", appointments, current, lastCalled }` to every WebSocket client.
-5. On every screen, ws-primitive-bindings routes the message (`type: "state"`) to `onState`. The doctor table and the display re-render. The display remembers each patient's `calledAt` and announces only a new call or recall. Returning to an older patient after completing, skipping or deleting the latest one stays silent.
+5. `ws-primitive-bindings` routes the role-specific messages to actions. Staff receive the full staff snapshot; paired displays receive a snapshot without mobile numbers or staff history; each authenticated ticket socket receives only its own status. The display remembers each patient's call identity and announces only a new call or recall. Returning to an older call or undoing an action stays silent.
+6. After a rendering opportunity, each display sends `displayAck` for the exact current call ID. The server rejects stale and duplicate receipts and reports `delivery` updates only to staff. Latency uses the server's send and receive times, so it does not depend on clocks matching across devices.
 
 ### Design decisions
 
-- **One message type, full state.** The server always sends the whole list, which is small for a clinic's day. Screens never fall out of sync, and a refreshed or reconnected screen recovers from the snapshot it gets on connect. This covers the "recover the current appointment after a refresh" bonus.
-- **The REST API is the only way to change data.** The WebSocket only carries updates out to the screens, and the CRUD handlers know nothing about WebSockets: one middleware does the broadcasting.
+- **Role-specific state.** Staff, displays and ticket holders receive different payloads. Each reconnect gets an authoritative snapshot for that role. Patient sockets must present their ticket token before receiving any data. This also covers recovery after refresh.
+- **REST changes appointment data.** WebSockets carry role-specific snapshots, ticket subscriptions and display receipts. CRUD handlers remain independent of WebSockets; one middleware broadcasts after a successful mutation.
 - **The current appointment** is the one with status `Called` and the latest `calledAt`. Calling a new patient does not complete the previous one automatically; the doctor marks it Completed. A recall refreshes `calledAt`, so it counts as a new call and is announced again.
 - **No sound on page load.** The first snapshot after the display loads restores the screen silently, so refreshing a display does not repeat the last announcement.
 - **Announcements follow the current call.** Muting, changing or completing the current call cancels pending speech and any active announcement. Rapid calls replace the previous announcement, so an earlier patient's name is not spoken after the display has moved on. A disconnect cancels the announcement too.
-- **Writes happen one at a time.** Handlers read, modify and write the JSON file. `withWriteLock` (in `api/v1/appointments/rules.js`) runs those steps one request at a time, so two simultaneous registrations cannot overwrite each other or get the same number.
+- **Atomic JSON writes.** `withWriteLock` serializes read/modify/write operations. `storage/appointments.js` writes a temporary file and renames it over the data file, so readers cannot observe a truncated write. An appointment and its history are saved together. Removed rows remain archived, preventing token-number reuse.
+- **Scoped credentials.** Staff and display sessions use HttpOnly, SameSite cookies; one-use pairing links expire after 5 minutes. Ticket tokens contain 32 random bytes, expire after 24 hours and travel in the URL fragment and the initial WebSocket subscription, rather than a server-visible query string. Only SHA-256 hashes of these credentials are stored. Reissuing a ticket invalidates the old link.
+- **Undo is a new event.** Before-images and revisions are stored inside the appointment's history. The server requires the exact latest event and revision within 30 seconds. It restores the old fields and appends a reversal instead of erasing history. The single staff PIN identifies actions as Staff; this is not a multi-user identity system.
 - **Validation on both sides.** The name must be 2–60 characters (extra spaces are trimmed). The mobile must be exactly 10 digits (spaces and dashes are removed). Status must be Waiting, Called or Completed. Only name, mobile, priority and status can be changed through the API (plus `skip`); `id`, `appointmentNo` and the timestamps are set by the server.
 - **Auto-reconnect.** If the server restarts, screens show "Reconnecting…", retry with backoff (1s → 10s) and resync automatically.
+- **Prototype scope.** One Node process and a shared staff PIN keep the implementation small. Real records should use a private `APPOINTMENTS_FILE` outside the Git checkout. When HTTPS is terminated by a reverse proxy, set `PUBLIC_BASE_URL` to the external HTTPS origin; this also enables Secure session cookies.
 
 ### Data model (`data/appointments.json`)
 
@@ -129,6 +145,8 @@ Browser: Doctor (/doctor/)                         Browser: Display (/display/) 
 
 Two optional fields appear only after a skip: `requeuedAt` (when the patient was sent to the back of the queue) and `skipCount`. Rows saved before these features existed have no `priority`, `requeuedAt` or `skipCount`, and are treated as not priority and never skipped.
 
+New mutations also maintain `revision`, `history` and a unique `callId` for each call or recall. A ticket adds `{ hash, expiresAt }` under `ticket`; removal adds `deletedAt`. Staff responses omit token hashes and history before-images. Display responses additionally omit mobile numbers and the staff action feed. Old JSON rows work without a migration. Active staff/display session hashes are kept in `<APPOINTMENTS_FILE>.access.json`, which is ignored by Git. Sessions, tickets and action history survive a server restart; display receipts are live process state and are collected again after reconnecting.
+
 ### REST API (generated by JSON API Builder)
 
 | Method | Path | Purpose |
@@ -137,9 +155,15 @@ Two optional fields appear only after a skip: `requeuedAt` (when the patient was
 | POST | `/api/v1/appointments` | Register `{ patientName, mobileNumber, priority? }` → 201 with the new appointment |
 | GET | `/api/v1/appointments/:id` | Read one |
 | PUT | `/api/v1/appointments/:id` | Update `{ status }` and/or `{ patientName, mobileNumber, priority }`, or `{ "skip": true }` (no-show → back of the queue; 409 for a Completed appointment) |
-| DELETE | `/api/v1/appointments/:id` | Delete |
+| DELETE | `/api/v1/appointments/:id` | Archive a row; GET/list return it as absent; a recent removal can be undone |
+| POST | `/api/v1/appointments/:id/undo` | Restore `{ eventId, expectedRevision }` within 30 seconds; 409 for a conflict, 410 after expiry |
+| POST | `/api/v1/appointments/:id/ticket` | Issue/reissue a private ticket; returns its URL, local QR image and expiry |
+| GET | `/api/v1/activity` | Staff action feed, without stored before-images |
+| GET | `/api/v1/state` | Staff snapshot, including action history, for REST recovery |
 
-WebSocket: `ws://<host>/ws`. Server → client messages are `{ type: "state", cause, appointments, current, lastCalled, queue, consultMinutes, serverTime }`. `queue` lists waiting patients in calling order with `position` and `etaMinutes`. A client may send `{ "type": "sync" }` to ask for a fresh copy.
+All `/api/v1/*` routes require the staff session cookie. Access routes are `POST /api/access/login` (`{ pin }`), `POST /api/access/logout`, `POST /api/access/pairing` (staff only), and `POST /api/access/display` (`{ token }`, consumes a pairing link). `GET /api/ticket/status` accepts `Authorization: Bearer <ticket-token>` and returns only that ticket's status.
+
+WebSocket: `ws://<host>/ws?role=staff|display|ticket`. Staff and displays authenticate with their respective cookies. Staff receive `state` snapshots plus `delivery` updates. Displays receive `welcome` (screen ID) and redacted `state` snapshots, and send `displayAck` / `displayStatus`. Ticket clients first send `{ "type": "subscribeTicket", "token": "..." }` and then receive only `ticket` messages. A connected, authorized client may send `{ "type": "sync" }` for a fresh snapshot. `queue` lists waiting patients in calling order with `position` and `etaMinutes`.
 
 ### Project layout
 
@@ -147,12 +171,17 @@ WebSocket: `ws://<host>/ws`. Server → client messages are `{ type: "state", ca
 app.js                         server entry: Hono app, static files, /vendor, WebSocket (generated + customised)
 api/                           REST API generated by JSON API Builder
   routes.js, v1/routes.js        route hooking (generated, unchanged)
-  v1/appointments/end-points.js  method → handler wiring (generated, unchanged)
+  v1/appointments/end-points.js  generated CRUD wiring, extended with ticket and undo routes
   v1/appointments/handlers/      list / create / read / update / delete (generated, then customised)
   v1/appointments/rules.js       validation, status timestamps, data-file path, write lock (added)
+  v1/appointments/history.js     revisions, before-images, undo guards and safe activity feed
+storage/appointments.js        atomic JSON persistence and response field allow-lists
+security/access.js             staff sign-in, persisted session hashes, read-only display pairing
+tickets/service.js             ticket issuance, local QR generation and private status projection
 realtime/
   socket-server.js             ws server on /ws, heartbeat, broadcast middleware
   snapshot.js                  builds the { type: "state" } message
+  delivery-monitor.js          per-screen receipts, stale/duplicate guards, live connection health
 data/appointments.json         the JSON data store
 public/
   index.html                   home page linking both screens
@@ -162,11 +191,15 @@ public/
   doctor/                      index.html, main.js, bindings.json, actions.js, ws-bindings.json, ws-actions.js, state.js, render.js
   display/                     index.html, main.js, bindings.json, actions.js, ws-bindings.json, ws-actions.js, render.js, notify.js,
                                call-tracker.js (new calls versus previously seen calls)
+  ticket/                      private patient page, bindings and actions; no patient list
 scaffold/
   input/                       JSON API Builder specs: api.json, tree.json, ESTree templates, seed data
   scaffold.js                  runs the generator stages → scaffold/output
 test/app.test.js               end-to-end tests
 test/display.test.js           call detection, refresh recovery and audio cancellation regressions
+test/workflow.test.js          access boundaries, QR tickets, undo, receipts and restart integration
+test/workflow-rules.test.js    undo expiry, ticket expiry, call identity and receipt guards
+docs/interview-demo.md         short demonstration and implementation talking points
 screenshots/
 ```
 
@@ -201,6 +234,7 @@ The browser loads the KeshavSoft packages without a bundler. `app.js` serves the
 | `hono`, `@hono/node-server` | The web framework the JSON API Builder generates code for. `serve()` also returns the Node HTTP server that the WebSocket server attaches to. |
 | `ws` | WebSocket **server** for Node.js. Node has no built-in WebSocket server, and the KeshavSoft `ws-primitive-bindings` package is browser/client-side only. |
 | `@fontsource-variable/dm-sans` | The **DM Sans** font files (one variable `.woff2`). Served locally from `/vendor/` like the KeshavSoft packages, so a clinic display with no internet still gets the right font. No KeshavSoft package provides fonts. |
+| [`qrcode`](https://github.com/soldair/node-qrcode) | Generates patient-ticket and pairing QR images locally, without sending the private link to an external QR service. I reviewed KeshavSoft's `QrCodePrint` example; it is a print-demo application using a barcode bundle, rather than a reusable Node QR-generation package. This small MIT-licensed library supplies that missing operation; the existing KeshavSoft CRUD, DOM and WebSocket integrations remain in use. |
 
 Styling and animations are plain CSS in `public/css/styles.css`: no CSS or animation framework. The render code animates only what changed (a new row, a changed status, a new call, a changed count), so live updates don't replay animations across the whole screen, and everything respects the OS "reduce motion" setting.
 
@@ -275,4 +309,14 @@ How they are built:
 
 Display regression tests also check silent refresh recovery (including older calls hidden behind the current patient), one announcement per new call or recall, silent fallback after completion/skip/delete, reconnect snapshots, muting before delayed speech, replacing rapid calls, stopping active speech and bilingual announcements. They use fake audio hardware and controlled timers, so they need no speakers or installed voices.
 
-I also tested manually in the browser with the doctor and display screens open side by side: registration with validation, call, recall, complete, delete, the filter, the announcement firing once per call, display refresh recovery, and auto-reconnect after a server restart.
+The workflow suite starts a separate server on port 3988 and checks staff authentication, cross-origin mutation rejection, one-use read-only pairing, private ticket payloads, QR image generation, token replacement/expiry, undo conflicts/expiry, live recovery after undoing removal, independent screen acknowledgements, stale receipts, disconnection and persistence across restart. All tests use temporary data, leaving `data/appointments.json` untouched.
+
+Browser checks cover staff sign-in, two-screen confirmations, private ticket updates, completion and undo, offline screen reporting, and pairing a read-only display in a separate session.
+
+## Open-source feature inspirations
+
+- [xiboplayer-pwa](https://github.com/xiboplayer/xiboplayer-pwa): proof-of-play reporting inspired browser-reported display confirmations.
+- [LOTTO](https://github.com/MattGeiger/lotto): personal queue-status QR links; [Nexo Events](https://github.com/nexo-tools/nexo-events): random ticket credentials with hashes at rest.
+- [Health Hub](https://github.com/sorooshaghaei/health-hub): short undo windows for staff queue actions.
+
+These are design references. The features here are implemented directly on the existing KeshavSoft-based application; no ready-made appointment application was imported.

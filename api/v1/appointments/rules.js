@@ -62,6 +62,7 @@ export function validatePatient(body, { partial = false } = {}) {
 export function applySkip(row, now = new Date().toISOString()) {
     row.status = STATUS.WAITING;
     row.calledAt = null;
+    row.callId = null;
     row.completedAt = null;
     row.requeuedAt = now;
     row.skipCount = (row.skipCount ?? 0) + 1;

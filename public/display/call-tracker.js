@@ -1,6 +1,6 @@
 // A changed screen is not necessarily a new call: completing or skipping the
 // latest patient can reveal an earlier appointment that is still Called.
-const callKey = current => current?.calledAt ? `${current.id}|${current.calledAt}` : null;
+import { callKey } from "../js/shared/call-key.js";
 
 /** Tracks full snapshots and identifies calls that this display has not seen. */
 export function createCallTracker() {
@@ -11,14 +11,14 @@ export function createCallTracker() {
     return ({ appointments, current }) => {
         const key = callKey(current);
         const changed = key !== previousKey;
-        const announce = initialized && key !== null &&
-            knownCalls.get(current.id) !== current.calledAt;
+        const announce = initialized && current?.lastAction !== "undo" && key !== null &&
+            knownCalls.get(current.id) !== key;
 
         // Remember every patient's call, including those hidden behind current.
         // Rebuild from the snapshot so deleted patients do not accumulate here.
         knownCalls = new Map(appointments
             .filter(a => a.calledAt)
-            .map(a => [a.id, a.calledAt]));
+            .map(a => [a.id, callKey(a)]));
         previousKey = key;
         initialized = true;
 

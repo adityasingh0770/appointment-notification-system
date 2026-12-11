@@ -1,0 +1,6 @@
+[
+  { "event": "open", "action": "onOpen" },
+  { "event": "message", "type": "ticket", "action": "onTicket" },
+  { "event": "close", "action": "onClose" },
+  { "event": "error", "action": "onError" }
+]
