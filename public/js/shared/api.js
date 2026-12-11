@@ -1,18 +1,24 @@
 // Thin wrapper around the generated REST endpoints (/api/v1/appointments).
 const BASE = "/api/v1/appointments";
 
-async function request(path, options = {}) {
-    const response = await fetch(BASE + path, {
-        headers: { "Content-Type": "application/json" },
-        ...options
-    });
+async function fetchJson(url, options = {}) {
+    let response;
+    try { response = await fetch(url, options); }
+    catch { throw new Error("Connection lost. Check your network and try again."); }
     const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(body.error || `Request failed (${response.status})`);
+    if (!response.ok) throw new Error(body.error || "Couldn't complete this action. Please try again.");
     return body;
 }
 
+function request(path, options = {}) {
+    return fetchJson(BASE + path, {
+        headers: { "Content-Type": "application/json" },
+        ...options
+    });
+}
+
 export const api = {
-    snapshot: () => fetch("/api/v1/state").then(async r => { const body = await r.json(); if (!r.ok) throw new Error(body.error); return body; }),
+    snapshot: () => fetchJson("/api/v1/state"),
     ticket: id => request(`/${id}/ticket`, { method: "POST" }),
     undo: (id, eventId, expectedRevision) => request(`/${id}/undo`, {
         method: "POST", body: JSON.stringify({ eventId, expectedRevision })

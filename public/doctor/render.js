@@ -94,7 +94,7 @@ function renderNowServing(state) {
         box.innerHTML = `
           <div class="empty-state">
             <span class="empty-icon">🩺</span>
-            <span>No appointment called yet.<br>Call the next patient when you're ready.</span>
+            <span>No patient is being called.</span>
           </div>`;
     } else {
         box.innerHTML = `
@@ -128,8 +128,6 @@ function renderStats(state) {
         }
         lastStats[status] = value;
     }
-    document.getElementById("statConsult").textContent =
-        state.consultMinutes ? `${state.consultMinutes} min` : "—";
 }
 
 export function render(state) {

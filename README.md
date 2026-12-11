@@ -8,6 +8,8 @@ A small clinic queue system with three interfaces:
 
 The doctor console also includes **per-screen display confirmations**, **30-second Undo**, and a **persistent action history**. See the [interview walkthrough](docs/interview-demo.md) for a short demonstration.
 
+Confirmations use accessible in-app dialogs with Cancel/Escape support. Validation appears next to the form, success notices are dismissible, and errors stay visible until dismissed. The interface keeps operational details in expandable panels.
+
 **Repository:** https://github.com/adityasingh0770/appointment-notification-system
 
 **Live demo:** [Home](https://appointment-notification-system-yuaw.onrender.com/) · [Doctor console](https://appointment-notification-system-yuaw.onrender.com/doctor/) · [Waiting-room display](https://appointment-notification-system-yuaw.onrender.com/display/)
@@ -77,7 +79,7 @@ Settings, all optional:
 4. **Complete** (or **Mark completed**) sets the status to **Completed**. If another appointment is still Called, the display returns to it silently. Otherwise it shows the last called appointment with its latest status.
 5. **Delete** removes an appointment after a confirmation. **Call again** re-calls a completed patient. The **Show** filter limits the table to one status.
 6. Priority is calculated automatically: emergencies first; then seniors aged 60+ and pregnant female patients; then the regular queue. Patients within each group follow arrival order. The preview explains the priority before registration. **Skip** moves a no-show to the back of their group. The **Wait** column and the display's "Up next" list show the resulting queue order.
-7. Expand **Display connections** to see which screens reported rendering the current call, their acknowledgement time, connection status and sound setting. A screen going offline keeps its previous receipt visible. These are browser-reported confirmations; they do not verify the physical screen or speaker. Use Recall when you intentionally want a fresh announcement and fresh confirmations.
+7. Expand **Display connections** to see which screens confirmed the current call, their connection status and sound setting. A screen going offline keeps its previous receipt visible. These are browser-reported confirmations; they do not verify the physical screen or speaker. Use Recall when you intentionally want a fresh announcement and fresh confirmations.
 8. Open **More → QR ticket** on a patient row to generate a private link valid for 24 hours. The dialog supports opening, copying and printing it. **Replace ticket** revokes the old link. The patient can enable sound once and keep the page open for a turn announcement; no SMS service or mobile app is needed.
 9. Expand **Activity & undo** to review registrations, calls, recalls, edits, skips, completions, removals and reversals. Use **Undo** within 30 seconds to restore the previous appointment state, including demographic and priority changes. Undo checks the event ID and revision, so it cannot overwrite a later change by another operator. A reversal stays in history; there is no redo. Removed appointments are hidden from the live queue but retained in the JSON file for history and undo.
 

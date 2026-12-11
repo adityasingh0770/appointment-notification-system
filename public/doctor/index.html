@@ -25,7 +25,6 @@
         <span class="brand-mark">+</span>
         <div>
           <h1>Clinic queue</h1>
-          <p>Register patients. Call the next person.</p>
         </div>
       </div>
       <div class="topbar-right">
@@ -63,17 +62,18 @@
           <label class="check condition-check">
             <input id="emergency" name="emergency" type="checkbox">
             <span class="check-box" aria-hidden="true"></span>
-            <span>Emergency <small>Move to the front of the waiting queue</small></span>
+            <span>Emergency</span>
           </label>
           <label id="pregnancyField" class="check condition-check" hidden>
             <input id="pregnant" name="pregnant" type="checkbox" disabled>
             <span class="check-box" aria-hidden="true"></span>
-            <span>Pregnant <small>Give this patient priority</small></span>
+            <span>Pregnant</span>
           </label>
-          <p id="priorityHint" class="priority-hint" role="status">Regular queue · arrival order</p>
+          <p id="priorityHint" class="priority-hint" role="status" hidden></p>
 
           <button type="submit" class="btn btn-primary btn-block">Register patient</button>
-          <p id="formMessage" class="form-message" role="status" aria-live="polite"></p>
+          <div id="formError" role="alert" aria-live="assertive" aria-atomic="true"></div>
+          <div id="formStatus" role="status" aria-live="polite" aria-atomic="true"></div>
         </form>
       </section>
 
@@ -93,9 +93,6 @@
         <div class="stat"><span class="stat-value" id="statWaiting">0</span><span class="stat-label">Waiting</span></div>
         <div class="stat"><span class="stat-value" id="statCalled">0</span><span class="stat-label">Called</span></div>
         <div class="stat"><span class="stat-value" id="statCompleted">0</span><span class="stat-label">Completed</span></div>
-        <p class="stat-note" id="consultNote" title="Median of the last 10 consultations; used for wait estimates">
-          Typical consultation: <strong id="statConsult">—</strong>
-        </p>
       </section>
 
       <section class="card table-card">
@@ -134,34 +131,52 @@
           <div class="details-body">
           <p id="deliverySummary" class="delivery-summary" role="status">Waiting for display connections</p>
           <ul id="displayConnections" class="operations-list"></ul>
-          <p class="muted small-note">Displays report after rendering. Confirmation does not verify the physical screen or speaker.</p>
           </div>
         </details>
         <details class="card operations-card">
           <summary>Activity &amp; undo</summary>
           <div class="details-body">
-          <p class="muted small-note">Undo a recent change within 30 seconds. Another change to that appointment protects it from an older undo.</p>
+          <p class="muted small-note">Undo changes within 30 seconds.</p>
           <ol id="activityFeed" class="operations-list"></ol>
           </div>
         </details>
       </div>
     </main>
 
-    <dialog id="shareDialog" class="share-dialog">
-      <h2 id="shareTitle">Share ticket</h2>
+    <dialog id="shareDialog" class="app-dialog share-dialog" aria-labelledby="shareTitle" aria-describedby="shareNote">
+      <div class="dialog-header">
+        <h2 id="shareTitle">Share ticket</h2>
+        <button type="button" class="dialog-close ks-control" data-action="closeShare" aria-label="Close ticket">×</button>
+      </div>
       <p id="shareNote" class="muted"></p>
       <img id="shareQr" width="240" height="240" alt="QR code">
       <label for="shareUrl">Private link</label><input id="shareUrl" type="text" readonly>
       <p id="shareExpiry" class="muted"></p>
+      <div class="dialog-notices" data-notices>
+        <div data-notice="status" role="status" aria-live="polite" aria-atomic="true"></div>
+        <div data-notice="error" role="alert" aria-live="assertive" aria-atomic="true"></div>
+      </div>
       <div class="share-buttons">
         <a id="shareOpen" class="btn btn-primary" target="_blank" rel="noopener noreferrer">Open link</a>
         <button type="button" class="btn btn-secondary ks-control" data-action="copyShare">Copy link</button>
         <button type="button" class="btn btn-secondary ks-control" data-action="printTicket">Print</button>
-        <button type="button" class="btn btn-secondary ks-control" data-action="closeShare">Close</button>
       </div>
     </dialog>
 
-    <div id="toast" class="toast" role="alert" hidden></div>
+    <dialog id="confirmDialog" class="app-dialog confirm-dialog" role="alertdialog" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+      <span class="confirm-mark" aria-hidden="true">?</span>
+      <h2 id="confirmTitle">Confirm action</h2>
+      <p id="confirmMessage"></p>
+      <form method="dialog" class="dialog-actions">
+        <button id="confirmCancel" class="btn btn-secondary" type="submit" value="cancel" autofocus>Cancel</button>
+        <button id="confirmAccept" class="btn btn-primary" type="submit" value="accept">Continue</button>
+      </form>
+    </dialog>
+
+    <div id="notifications" class="notification-region" data-notices>
+      <div data-notice="status" role="status" aria-live="polite" aria-atomic="true"></div>
+      <div data-notice="error" role="alert" aria-live="assertive" aria-atomic="true"></div>
+    </div>
   </div>
 </body>
 </html>

@@ -12,16 +12,15 @@ export function renderDelivery(delivery) {
     summary.textContent = delivery.callId
         ? delivery.totalExpected ? `#${delivery.appointmentNo} · ${delivery.confirmed}/${delivery.totalExpected} displays confirmed`
             : `#${delivery.appointmentNo} · No displays connected`
-        : `${delivery.online} display${delivery.online === 1 ? "" : "s"} online · ready for the next call`;
+        : `${delivery.online} display${delivery.online === 1 ? "" : "s"} online`;
     summary.classList.toggle("attention", Boolean(delivery.callId && (!delivery.totalExpected || delivery.confirmed < delivery.totalExpected)));
     list.innerHTML = delivery.screens.length ? delivery.screens.map(screen => `
         <li class="screen-row">
-          <div><strong>${escapeHtml(screen.label)}</strong>
-            <span class="muted">Last seen ${formatTime(screen.lastSeen)}</span></div>
+          <div><strong>${escapeHtml(screen.label)}</strong></div>
           <div class="screen-result"><span class="badge ${screen.online ? "badge-completed" : "badge-waiting"}">${screen.online ? "Online" : "Offline"}</span>
-            <span>${screen.confirmed ? `Confirmed · ${screen.latencyMs} ms` : screen.expected ? "Awaiting confirmation" : "Ready"}</span>
+            <span>${screen.confirmed ? "Call confirmed" : screen.expected ? "Awaiting confirmation" : "Ready"}</span>
             <span class="muted">${screen.soundEnabled ? "Sound enabled" : "Sound off"}</span></div>
-        </li>`).join("") : `<li class="muted">Open /display/ on this browser or another device.</li>`;
+        </li>`).join("") : `<li class="muted">No displays connected.</li>`;
 }
 
 export function renderActivity(activity = []) {
@@ -30,12 +29,12 @@ export function renderActivity(activity = []) {
         <li class="activity-row">
           <div><strong>${escapeHtml(labels[event.action] ?? event.action)} · #${event.appointmentNo}</strong>
             <span>${escapeHtml(event.patientName)}</span>
-            <span class="muted">${formatTime(event.at)} · ${escapeHtml(event.actor)}</span></div>
+            <span class="muted">${formatTime(event.at)}</span></div>
           ${event.undoUntil && Date.parse(event.undoUntil) > Date.now() ? `<button type="button"
             class="btn btn-sm btn-secondary ks-control" data-action="undo" data-id="${event.appointmentId}"
             data-event="${event.id}" data-revision="${event.revision}" data-expires="${event.undoUntil}"
             aria-label="Undo ${escapeHtml(labels[event.action] ?? event.action)} appointment ${event.appointmentNo}">Undo</button>` : ""}
-        </li>`).join("") : `<li class="muted">New actions appear here. Recent changes can be undone for 30 seconds.</li>`;
+        </li>`).join("") : `<li class="muted">No recent activity.</li>`;
 }
 
 export function refreshUndoButtons() {
@@ -54,7 +53,8 @@ export function showShare({ url, qrDataUrl, expiresAt }, title, note) {
     const qr = document.getElementById("shareQr");
     qr.src = qrDataUrl;
     qr.alt = `QR code for ${title.toLowerCase()}`;
-    document.getElementById("shareExpiry").textContent = `Expires ${new Date(expiresAt).toLocaleString()}`;
+    document.getElementById("shareExpiry").textContent = `Private link · expires ${new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(expiresAt))}`;
     const dialog = document.getElementById("shareDialog");
+    for (const channel of dialog.querySelectorAll("[data-notice]")) channel.replaceChildren();
     if (!dialog.open) dialog.showModal();
 }
