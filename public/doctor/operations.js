@@ -21,7 +21,7 @@ export function renderDelivery(delivery) {
           <div class="screen-result"><span class="badge ${screen.online ? "badge-completed" : "badge-waiting"}">${screen.online ? "Online" : "Offline"}</span>
             <span>${screen.confirmed ? `Confirmed · ${screen.latencyMs} ms` : screen.expected ? "Awaiting confirmation" : "Ready"}</span>
             <span class="muted">${screen.soundEnabled ? "Sound enabled" : "Sound off"}</span></div>
-        </li>`).join("") : `<li class="muted">Open a display here, or use Pair display for another device.</li>`;
+        </li>`).join("") : `<li class="muted">Open /display/ on this browser or another device.</li>`;
 }
 
 export function renderActivity(activity = []) {

@@ -19,17 +19,7 @@
   <script type="module" src="./main.js"></script>
 </head>
 <body class="doctor">
-  <section id="staffLogin" class="access-card" hidden>
-    <span class="brand-mark">+</span><h1>Staff sign-in</h1>
-    <p>Enter the clinic PIN shown in the server terminal.</p>
-    <form>
-      <label for="staffPin">Staff PIN</label>
-      <input id="staffPin" name="pin" type="password" autocomplete="current-password" required maxlength="128">
-      <button class="btn btn-primary btn-block" type="submit">Sign in</button>
-      <p id="loginMessage" class="form-message error" role="status"></p>
-    </form>
-  </section>
-  <div id="doctorApp" class="page" hidden>
+  <div id="doctorApp" class="page">
     <header class="topbar">
       <div class="brand">
         <span class="brand-mark">+</span>
@@ -41,8 +31,6 @@
       <div class="topbar-right">
         <span id="connectionStatus" class="pill offline">Connecting…</span>
         <a class="link-button" href="/display/" target="_blank" rel="noopener">Open display ↗</a>
-        <button class="btn btn-secondary ks-control" type="button" data-action="pairDisplay">Pair display</button>
-        <button class="btn btn-ghost ks-control" type="button" data-action="logout">Sign out</button>
       </div>
     </header>
 

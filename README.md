@@ -12,7 +12,7 @@ The doctor console also includes **per-screen display confirmations**, **30-seco
 
 **Live demo:** [Home](https://appointment-notification-system-yuaw.onrender.com/) · [Doctor console](https://appointment-notification-system-yuaw.onrender.com/doctor/) · [Waiting-room display](https://appointment-notification-system-yuaw.onrender.com/display/)
 
-For hosted staff sign-in, the deployment owner can copy `STAFF_PIN` from the Render service's **Environment** page. Keep that credential private. Open the display in the signed-in browser, or use **Pair display** for another device.
+The doctor console and display open directly in any browser or device. This public demo allows anyone with the URL to view and manage appointments; use fictional patient details.
 
 Built with Node.js, plain HTML/CSS/JavaScript and KeshavSoft libraries (see [KeshavSoft libraries used](#keshavsoft-libraries-used)).
 
@@ -47,7 +47,7 @@ Then open:
 
 Open the Display in a second window, another browser tab or a TV on the same network (`http://<your-PC-IP>:3000/display/`). Click **Enable sound** on it once, because browsers only play audio after a click on the page.
 
-**Staff sign-in:** enter the random PIN printed in the server terminal when `npm start` runs. Set `STAFF_PIN` in the environment to use your own PIN or passphrase. Staff sessions last 8 hours. Opening a display in the signed-in browser works immediately; for another browser or TV, use **Pair display** and open its one-use link within 5 minutes. A paired display gets read-only access for 30 days and cannot open staff APIs.
+**Direct access:** open `/doctor/` to manage the queue and `/display/` on each waiting-room screen. No PIN, account, or device pairing is required.
 
 **Phone tickets:** open the doctor console using the computer's LAN address before generating a QR ticket, so the QR link is reachable from a phone on the same network. Alternatively set `PUBLIC_BASE_URL` to the reachable clinic URL. `localhost` on a patient's phone points to the phone itself. Keep the server terminal private and use HTTPS for a hosted installation.
 
@@ -64,8 +64,7 @@ Settings, all optional:
 | --- | --- | --- |
 | `PORT` env var | `3000` | HTTP and WebSocket port |
 | `APPOINTMENTS_FILE` env var | `data/appointments.json` | Location of the JSON data file |
-| `STAFF_PIN` env var | Random PIN printed at startup | Staff sign-in; the configured value is not printed |
-| `PUBLIC_BASE_URL` env var | Render's `RENDER_EXTERNAL_URL`, otherwise request origin | Reachable origin used for HTTPS, QR links and browser/WebSocket origin checks |
+| `PUBLIC_BASE_URL` env var | Render's `RENDER_EXTERNAL_URL`, otherwise request origin | Reachable origin used for QR links and browser/WebSocket origin checks |
 | `/display/?screen=Hall%20B` | — | Label shown on a display, for clinics with several screens |
 | `/display/?sound=off` | — | Silent display: skips the "Enable sound" prompt |
 
@@ -114,9 +113,9 @@ Browser: Doctor (/doctor/)                         Browser: Display (/display/) 
 
 1. The doctor clicks **Call**. One delegated `click` listener on `#doctorApp` (dom-primitive-bindings) runs `actions.onClick`.
 2. `dom-primitive-controller` uses `js/shared/control-instructions.json` (`closest(".ks-control")`) to find the button that was clicked. Its `data-action` and `data-id` say what to do.
-3. The browser sends an authenticated `PUT /api/v1/appointments/:id` with `{ "status": "Called" }`. The update handler sets `calledAt` and a unique `callId`, records the action, and atomically writes the JSON file.
+3. The browser sends `PUT /api/v1/appointments/:id` with `{ "status": "Called" }`. The update handler sets `calledAt` and a unique `callId`, records the action, and atomically writes the JSON file.
 4. The `broadcastAfterChange` middleware sees a successful write and sends `{ type: "state", appointments, current, lastCalled }` to every WebSocket client.
-5. `ws-primitive-bindings` routes the role-specific messages to actions. Staff receive the full staff snapshot; paired displays receive a snapshot without mobile numbers or staff history; each authenticated ticket socket receives only its own status. The display remembers each patient's call identity and announces only a new call or recall. Returning to an older call or undoing an action stays silent.
+5. `ws-primitive-bindings` routes the role-specific messages to actions. Doctor consoles receive the full snapshot; displays receive a snapshot without mobile numbers or action history; each authenticated ticket socket receives only its own status. The display remembers each patient's call identity and announces only a new call or recall. Returning to an older call or undoing an action stays silent.
 6. After a rendering opportunity, each display sends `displayAck` for the exact current call ID. The server rejects stale and duplicate receipts and reports `delivery` updates only to staff. Latency uses the server's send and receive times, so it does not depend on clocks matching across devices.
 
 ### Design decisions
@@ -127,11 +126,11 @@ Browser: Doctor (/doctor/)                         Browser: Display (/display/) 
 - **No sound on page load.** The first snapshot after the display loads restores the screen silently, so refreshing a display does not repeat the last announcement.
 - **Announcements follow the current call.** Muting, changing or completing the current call cancels pending speech and any active announcement. Rapid calls replace the previous announcement, so an earlier patient's name is not spoken after the display has moved on. A disconnect cancels the announcement too.
 - **Atomic JSON writes.** `withWriteLock` serializes read/modify/write operations. `storage/appointments.js` writes a temporary file and renames it over the data file, so readers cannot observe a truncated write. An appointment and its history are saved together. Removed rows remain archived, preventing token-number reuse.
-- **Scoped credentials.** Staff and display sessions use HttpOnly, SameSite cookies; one-use pairing links expire after 5 minutes. Ticket tokens contain 32 random bytes, expire after 24 hours and travel in the URL fragment and the initial WebSocket subscription, rather than a server-visible query string. Only SHA-256 hashes of these credentials are stored. Reissuing a ticket invalidates the old link.
-- **Undo is a new event.** Before-images and revisions are stored inside the appointment's history. The server requires the exact latest event and revision within 30 seconds. It restores the old fields and appends a reversal instead of erasing history. The single staff PIN identifies actions as Staff; this is not a multi-user identity system.
+- **Ticket credentials.** Ticket tokens contain 32 random bytes, expire after 24 hours and travel in the URL fragment and the initial WebSocket subscription, rather than a server-visible query string. Only SHA-256 hashes of these tokens are stored. Reissuing a ticket invalidates the old link. Doctor and display access is open; the role-specific projections organize screen content and do not restrict access to the public doctor console.
+- **Undo is a new event.** Before-images and revisions are stored inside the appointment's history. The server requires the exact latest event and revision within 30 seconds. It restores the old fields and appends a reversal instead of erasing history. Actions are labelled Staff; this is not a multi-user identity system.
 - **Validation on both sides.** The name must be 2–60 characters (extra spaces are trimmed). The mobile must be exactly 10 digits (spaces and dashes are removed). Status must be Waiting, Called or Completed. Only name, mobile, priority and status can be changed through the API (plus `skip`); `id`, `appointmentNo` and the timestamps are set by the server.
 - **Auto-reconnect.** If the server restarts, screens show "Reconnecting…", retry with backoff (1s → 10s) and resync automatically.
-- **Prototype scope.** One Node process and a shared staff PIN keep the implementation small. Real records should use a private `APPOINTMENTS_FILE` outside the Git checkout. When HTTPS is terminated by a reverse proxy, set `PUBLIC_BASE_URL` to the external HTTPS origin; this also enables Secure session cookies.
+- **Prototype scope.** One Node process serves an open-access interview demo using fictional records. When HTTPS is terminated by a reverse proxy, set `PUBLIC_BASE_URL` to the external HTTPS origin for QR links and origin checks. The data file stays outside the public static directory.
 - **Hosting health check.** `/healthz` verifies readable JSON and a writable data directory, returning only `ok` or `unavailable`. Render's public HTTPS URL is detected automatically; another reverse proxy can use `PUBLIC_BASE_URL`. See [deployment details](docs/deployment.md).
 
 ### Data model (`data/appointments.json`)
@@ -168,9 +167,9 @@ New mutations also maintain `revision`, `history` and a unique `callId` for each
 | GET | `/api/v1/activity` | Staff action feed, without stored before-images |
 | GET | `/api/v1/state` | Staff snapshot, including action history, for REST recovery |
 
-All `/api/v1/*` routes require the staff session cookie. Access routes are `POST /api/access/login` (`{ pin }`), `POST /api/access/logout`, `POST /api/access/pairing` (staff only), and `POST /api/access/display` (`{ token }`, consumes a pairing link). `GET /api/ticket/status` accepts `Authorization: Bearer <ticket-token>` and returns only that ticket's status.
+All `/api/v1/*` routes are available directly without cookies or a PIN. Cross-origin browser changes are rejected. `GET /api/ticket/status` accepts `Authorization: Bearer <ticket-token>` and returns only that ticket's status.
 
-WebSocket: `ws://<host>/ws?role=staff|display|ticket`. Staff and displays authenticate with their respective cookies. Staff receive `state` snapshots plus `delivery` updates. Displays receive `welcome` (screen ID) and redacted `state` snapshots, and send `displayAck` / `displayStatus`. Ticket clients first send `{ "type": "subscribeTicket", "token": "..." }` and then receive only `ticket` messages. A connected, authorized client may send `{ "type": "sync" }` for a fresh snapshot. `queue` lists waiting patients in calling order with `position` and `etaMinutes`.
+WebSocket: `ws://<host>/ws?role=staff|display|ticket`. Doctor consoles and displays connect directly without cookies. Doctor consoles receive `state` snapshots plus `delivery` updates. Displays receive `welcome` (screen ID) and redacted `state` snapshots, and send `displayAck` / `displayStatus`. Ticket clients first send `{ "type": "subscribeTicket", "token": "..." }` and then receive only `ticket` messages. A connected client may send `{ "type": "sync" }` for a fresh snapshot after any required ticket subscription. `queue` lists waiting patients in calling order with `position` and `etaMinutes`.
 
 ### Project layout
 
@@ -183,7 +182,7 @@ api/                           REST API generated by JSON API Builder
   v1/appointments/rules.js       validation, status timestamps, data-file path, write lock (added)
   v1/appointments/history.js     revisions, before-images, undo guards and safe activity feed
 storage/appointments.js        atomic JSON persistence and response field allow-lists
-security/access.js             staff sign-in, persisted session hashes, read-only display pairing
+security/tokens.js             random private-ticket tokens and SHA-256 hashing
 tickets/service.js             ticket issuance, local QR generation and private status projection
 realtime/
   socket-server.js             ws server on /ws, heartbeat, broadcast middleware
@@ -241,7 +240,7 @@ The browser loads the KeshavSoft packages without a bundler. `app.js` serves the
 | `hono`, `@hono/node-server` | The web framework the JSON API Builder generates code for. `serve()` also returns the Node HTTP server that the WebSocket server attaches to. |
 | `ws` | WebSocket **server** for Node.js. Node has no built-in WebSocket server, and the KeshavSoft `ws-primitive-bindings` package is browser/client-side only. |
 | `@fontsource-variable/dm-sans` | The **DM Sans** font files (one variable `.woff2`). Served locally from `/vendor/` like the KeshavSoft packages, so a clinic display with no internet still gets the right font. No KeshavSoft package provides fonts. |
-| [`qrcode`](https://github.com/soldair/node-qrcode) | Generates patient-ticket and pairing QR images locally, without sending the private link to an external QR service. I reviewed KeshavSoft's `QrCodePrint` example; it is a print-demo application using a barcode bundle, rather than a reusable Node QR-generation package. This small MIT-licensed library supplies that missing operation; the existing KeshavSoft CRUD, DOM and WebSocket integrations remain in use. |
+| [`qrcode`](https://github.com/soldair/node-qrcode) | Generates patient-ticket QR images locally, without sending the private link to an external QR service. I reviewed KeshavSoft's `QrCodePrint` example; it is a print-demo application using a barcode bundle, rather than a reusable Node QR-generation package. This small MIT-licensed library supplies that missing operation; the existing KeshavSoft CRUD, DOM and WebSocket integrations remain in use. |
 
 Styling and animations are plain CSS in `public/css/styles.css`: no CSS or animation framework. The render code animates only what changed (a new row, a changed status, a new call, a changed count), so live updates don't replay animations across the whole screen, and everything respects the OS "reduce motion" setting.
 
@@ -316,9 +315,9 @@ How they are built:
 
 Display regression tests also check silent refresh recovery (including older calls hidden behind the current patient), one announcement per new call or recall, silent fallback after completion/skip/delete, reconnect snapshots, muting before delayed speech, replacing rapid calls, stopping active speech and bilingual announcements. They use fake audio hardware and controlled timers, so they need no speakers or installed voices.
 
-The workflow suite starts a separate server on port 3988 and checks staff authentication, cross-origin mutation rejection, one-use read-only pairing, private ticket payloads, QR image generation, token replacement/expiry, undo conflicts/expiry, live recovery after undoing removal, independent screen acknowledgements, stale receipts, disconnection and persistence across restart. All tests use temporary data, leaving `data/appointments.json` untouched.
+The workflow suite starts a separate server on port 3988 and checks direct doctor/display access without cookies, cross-origin mutation rejection, display payload redaction, private ticket payloads, QR image generation, token replacement/expiry, undo conflicts/expiry, live recovery after undoing removal, independent screen acknowledgements, stale receipts, disconnection and persistence across restart. All tests use temporary data, leaving `data/appointments.json` untouched.
 
-Browser checks cover staff sign-in, two-screen confirmations, private ticket updates, completion and undo, offline screen reporting, and pairing a read-only display in a separate session.
+The browser demonstration covers opening the two screens directly, two-screen confirmations, private ticket updates, completion and undo, and offline screen reporting.
 
 ## Open-source feature inspirations
 

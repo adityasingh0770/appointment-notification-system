@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { DeliveryMonitor } from "../realtime/delivery-monitor.js";
 import { beforeImage, recordAction, undoAction, activityFeed, UNDO_WINDOW_MS } from "../api/v1/appointments/history.js";
 import { issueTicket, ticketState } from "../tickets/service.js";
-import { hashToken } from "../security/access.js";
+import { hashToken } from "../security/tokens.js";
 import { createCallTracker } from "../public/display/call-tracker.js";
 
 const now = Date.parse("2026-12-12T10:00:00.000Z");

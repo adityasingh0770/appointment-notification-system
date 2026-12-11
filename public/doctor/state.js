@@ -9,7 +9,7 @@ export const state = {
     queue: [],          // waiting patients in calling order, with position + estimated wait
     consultMinutes: null, // typical consultation length used for the estimates
     filter: "All",      // table filter: All | Waiting | Called | Completed
-    activity: [], delivery: null, sessionExpired: false,
+    activity: [], delivery: null,
     live: null          // WebSocket handle from connectLive()
 };
 

@@ -3,7 +3,7 @@
 //  - absolute static paths, so the server works from any working directory
 //  - /vendor/* serves the KeshavSoft browser packages from node_modules
 //  - WebSocket server on /ws + broadcast after every appointment change
-//  - staff access, read-only display pairing and private ticket projections
+//  - direct doctor/display access and private ticket projections
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
@@ -14,11 +14,11 @@ import {bodyLimit} from "hono/body-limit";
 import apiRoutes from "./api/routes.js";
 import {dataUrl} from "./api/v1/appointments/rules.js";
 import {attachRealtime, broadcastAfterChange} from "./realtime/socket-server.js";
-import {initializeAccess, staffOnly, staffSession, displaySession, login, logout, createPairing, pairDisplay, hashToken} from "./security/access.js";
+import {hashToken} from "./security/tokens.js";
 import {readRows} from "./storage/appointments.js";
 import {activityFeed} from "./api/v1/appointments/history.js";
 import {buildSnapshot} from "./realtime/snapshot.js";
-import {qrShare, shareUrl, ticketState} from "./tickets/service.js";
+import {ticketState} from "./tickets/service.js";
 import {publicBaseUrl} from "./config/public-url.js";
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
@@ -43,7 +43,6 @@ if (!fs.existsSync(dataFile)) {
 }
 
 const app = new Hono();
-initializeAccess();
 publicBaseUrl(); // Fail at startup if a configured public URL is invalid.
 
 app.use("*", async (c, next) => {
@@ -71,25 +70,11 @@ app.get("/healthz", async c => {
   }
 });
 
-app.get("/api/access/session", c => c.json({ authenticated: Boolean(staffSession(c)) }));
-app.get("/api/access/display-session", c => c.json({ paired: Boolean(displaySession(c)) }));
-app.post("/api/access/login", async c => login(c, await c.req.json().catch(() => null)));
-app.post("/api/access/logout", staffOnly, c => logout(c));
-app.post("/api/access/pairing", staffOnly, async c => {
-  const pairing = createPairing();
-  return c.json({ ...await qrShare(shareUrl(c, "/display/", pairing.token)), expiresAt: pairing.expiresAt });
-});
-app.post("/api/access/display", async c => {
-  const body = await c.req.json().catch(() => null);
-  if (typeof body?.token !== "string" || body.token.length > 100) return c.json({ error: "A pairing token is required." }, 400);
-  return pairDisplay(c, body.token);
-});
 app.get("/api/ticket/status", async c => {
   const token = c.req.header("Authorization")?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];
   const ticket = ticketState(await readRows(), hashToken(token ?? ""));
   return c.json(ticket, ticket.valid ? 200 : 404);
 });
-app.use("/api/v1/*", staffOnly);
 app.get("/api/v1/state", async c => c.json(await buildSnapshot()));
 app.get("/api/v1/activity", async c => c.json(activityFeed(await readRows())));
 

@@ -41,12 +41,6 @@ const clickHandlers = {
         showShare(ticket, `Private ticket #${ticket.appointmentNo}`, "Scan to follow this appointment. Keep this link private. For phones, use the clinic's network address when opening the doctor console.");
     },
     undo: (id, button) => api.undo(id, button.dataset.event, Number(button.dataset.revision)),
-    pairDisplay: async () => {
-        const response = await fetch("/api/access/pairing", { method: "POST" });
-        const body = await response.json();
-        if (!response.ok) throw new Error(body.error);
-        showShare(body, "Pair a waiting-room display", "Open this one-use link on the display within 5 minutes. It grants read-only access, without patient phone numbers.");
-    },
     closeShare: () => document.getElementById("shareDialog").close(),
     copyShare: async () => {
         const field = document.getElementById("shareUrl");
@@ -56,7 +50,6 @@ const clickHandlers = {
         } else { field.select(); showToast("Press Ctrl+C to copy the selected link."); }
     },
     printTicket: () => window.print(),
-    logout: async () => { await fetch("/api/access/logout", { method: "POST" }); location.reload(); },
     call: id => api.setStatus(id, "Called"),
     recall: id => api.setStatus(id, "Called"),       // refreshes calledAt -> display re-announces
     complete: id => api.setStatus(id, "Completed"),

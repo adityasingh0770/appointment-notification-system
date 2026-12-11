@@ -3,7 +3,7 @@ import { WebSocketServer } from "ws";
 import { buildSnapshot, displaySnapshot } from "./snapshot.js";
 import { DeliveryMonitor } from "./delivery-monitor.js";
 import { readRows } from "../storage/appointments.js";
-import { sessionFromCookies, sessionByHash, hashToken } from "../security/access.js";
+import { hashToken } from "../security/tokens.js";
 import { ticketState } from "../tickets/service.js";
 import { publicBaseUrl } from "../config/public-url.js";
 
@@ -12,17 +12,15 @@ const delivery = new DeliveryMonitor();
 const send = (socket, payload) => {
     if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(payload));
 };
-const allowed = socket => socket.role === "ticket" || sessionByHash(socket.sessionHash, socket.sessionRole);
 
 function broadcastDelivery() {
     if (!wss) return;
     for (const socket of wss.clients) {
-        if (socket.role === "staff" && allowed(socket)) send(socket, delivery.report());
+        if (socket.role === "staff") send(socket, delivery.report());
     }
 }
 
 async function sendState(socket, cause, rows, state) {
-    if (!allowed(socket)) { socket.close(1008, "Session expired. Sign in or pair again."); return; }
     if (socket.role === "ticket") {
         if (!socket.ticketHash) return;
         const ticket = ticketState(rows, socket.ticketHash, cause);
@@ -44,9 +42,7 @@ export function attachRealtime(httpServer) {
             if (publicBaseUrl()) origins.push(publicBaseUrl());
             if (req.headers.origin && !origins.includes(req.headers.origin)) return false;
             const role = new URL(req.url, "http://local").searchParams.get("role") ?? "staff";
-            if (role === "ticket") return true;
-            const staff = sessionFromCookies(req.headers.cookie);
-            return role === "staff" ? Boolean(staff) : role === "display" && Boolean(staff || sessionFromCookies(req.headers.cookie, "display"));
+            return ["staff", "display", "ticket"].includes(role);
         }
     });
 
@@ -68,9 +64,6 @@ export function attachRealtime(httpServer) {
             socket.authTimer = setTimeout(() => socket.close(1008, "Ticket required"), 5000);
             return;
         }
-        const session = sessionFromCookies(req.headers.cookie) || sessionFromCookies(req.headers.cookie, "display");
-        socket.sessionHash = session.hash;
-        socket.sessionRole = session.role;
         if (socket.role === "display") {
             let id = params.get("screenId");
             if (!/^[a-zA-Z0-9_-]{8,80}$/.test(id ?? "") || delivery.screens.get(id)?.online) id = randomUUID();
@@ -113,7 +106,6 @@ async function handleClientMessage(socket, raw) {
         socket.ticketHash = tokenHash;
         return;
     }
-    if (!allowed(socket)) { socket.close(1008, "Session expired"); return; }
     if (socket.role === "display" && message?.type === "displayAck") {
         if (delivery.acknowledge(socket.screenId, message.callId, message.soundEnabled)) broadcastDelivery();
     } else if (socket.role === "display" && message?.type === "displayStatus") {

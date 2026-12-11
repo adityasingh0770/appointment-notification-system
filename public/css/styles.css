@@ -464,12 +464,8 @@ body.bilingual p.hi-only { display: block; }
 .hi-line { display: block; margin-top: 6px; font-size: 0.95em; opacity: 0.85; }
 .queue-list .hi-line { font-size: 0.8em; }
 
-/* Clinic operations, private tickets and staff access. */
+/* Clinic operations and private tickets. */
 [hidden] { display: none !important; }
-.access-card { max-width: 440px; margin: 10vh auto; padding: 32px; border-radius: 24px; background: #fff; color: #17233b; box-shadow: 0 20px 70px #10234a20; }
-.access-card h1 { margin: 20px 0 10px; font-size: 1.7rem; }
-.access-card p { line-height: 1.6; }
-.access-card .brand-mark { display: inline-grid; }
 .operations-card { min-width: 0; }
 .operations-grid { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
 .operations-card h2 { margin-bottom: 12px; }
@@ -503,7 +499,6 @@ body.bilingual p.hi-only { display: block; }
 .ticket-help { margin-top: 16px; text-align: center; }
 .ticket-help p { line-height: 1.6; }
 @media (max-width: 640px) {
-  .access-card { margin: 6vh 16px; }
   .operations-grid { grid-template-columns: 1fr; }
   .topbar-right { flex-wrap: wrap; }
   .screen-row, .activity-row { gap: 8px; }
