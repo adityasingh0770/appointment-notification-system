@@ -1,0 +1,8 @@
+[
+  {
+    "narration": "Find the action button (.ks-control) that the click came from.",
+    "sourcePath": { "fileName": "root" },
+    "func": "closest",
+    "arguments": { "selector": ".ks-control" }
+  }
+]

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Doctor Console · Appointments</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <!-- Resolves the KeshavSoft packages' bare imports to /vendor (served from node_modules by app.js). -->
+  <script type="importmap">
+    {
+      "imports": {
+        "dom-primitive-bindings": "/vendor/dom-primitive-bindings/src/index.js",
+        "dom-primitive-controller": "/vendor/dom-primitive-controller/src/index.js",
+        "dom-primitive-engine": "/vendor/dom-primitive-engine/src/index.js",
+        "ws-primitive-bindings": "/vendor/ws-primitive-bindings/src/index.js"
+      }
+    }
+  </script>
+  <script type="module" src="./main.js"></script>
+</head>
+<body class="doctor">
+  <div id="doctorApp" class="page">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">+</span>
+        <div>
+          <h1>Doctor Console</h1>
+          <p>Register patients and call appointments</p>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span id="connectionStatus" class="pill offline">Connecting…</span>
+        <a class="link-button" href="/display/" target="_blank" rel="noopener">Open display ↗</a>
+      </div>
+    </header>
+
+    <main class="doctor-grid">
+      <section class="card">
+        <h2>Register patient</h2>
+        <form id="registerForm" novalidate>
+          <label for="patientName">Patient name</label>
+          <input id="patientName" name="patientName" type="text" maxlength="60" autocomplete="off"
+                 placeholder="e.g. Ramesh Kumar" required>
+
+          <label for="mobileNumber">Mobile number</label>
+          <input id="mobileNumber" name="mobileNumber" type="tel" inputmode="numeric" maxlength="10"
+                 autocomplete="off" placeholder="10-digit mobile" required>
+
+          <button type="submit" class="btn btn-primary btn-block">Register &amp; get appointment no.</button>
+          <p id="formMessage" class="form-message" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section class="card now-serving" aria-live="polite">
+        <h2>Now serving</h2>
+        <div id="nowServing" class="now-serving-body">
+          <p class="muted">No appointment called yet.</p>
+        </div>
+        <div class="now-serving-actions">
+          <button type="button" class="btn btn-call ks-control" data-action="callNext" id="callNextButton">
+            Call next waiting
+          </button>
+        </div>
+      </section>
+
+      <section class="card stats" id="stats">
+        <div class="stat"><span class="stat-value" id="statWaiting">0</span><span class="stat-label">Waiting</span></div>
+        <div class="stat"><span class="stat-value" id="statCalled">0</span><span class="stat-label">Called</span></div>
+        <div class="stat"><span class="stat-value" id="statCompleted">0</span><span class="stat-label">Completed</span></div>
+      </section>
+
+      <section class="card table-card">
+        <div class="table-header">
+          <h2>Registered appointments</h2>
+          <label class="filter">
+            Show
+            <select id="statusFilter">
+              <option value="All">All</option>
+              <option value="Waiting">Waiting</option>
+              <option value="Called">Called</option>
+              <option value="Completed">Completed</option>
+            </select>
+          </label>
+        </div>
+        <div class="table-scroll">
+          <table class="appointments">
+            <thead>
+              <tr>
+                <th>No.</th>
+                <th>Patient</th>
+                <th>Mobile</th>
+                <th>Status</th>
+                <th>Registered</th>
+                <th>Called</th>
+                <th class="actions-col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="appointmentRows">
+              <tr><td colspan="7" class="muted center">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast" role="alert" hidden></div>
+  </div>
+</body>
+</html>

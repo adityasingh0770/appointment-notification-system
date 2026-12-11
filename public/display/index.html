@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Display · Now Calling</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "dom-primitive-bindings": "/vendor/dom-primitive-bindings/src/index.js",
+        "dom-primitive-controller": "/vendor/dom-primitive-controller/src/index.js",
+        "dom-primitive-engine": "/vendor/dom-primitive-engine/src/index.js",
+        "ws-primitive-bindings": "/vendor/ws-primitive-bindings/src/index.js"
+      }
+    }
+  </script>
+  <script type="module" src="./main.js"></script>
+</head>
+<body class="display">
+  <div id="displayApp" class="display-page">
+    <header class="display-topbar">
+      <div class="brand">
+        <span class="brand-mark">+</span>
+        <div>
+          <h1>Patient Calling Display</h1>
+          <p id="screenLabel">Waiting area</p>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span id="clock" class="clock">--:--</span>
+        <span id="connectionStatus" class="pill offline">Connecting…</span>
+        <button type="button" id="soundToggle" class="btn btn-ghost ks-control" data-action="toggleSound"
+                aria-pressed="false">🔇 Sound off</button>
+      </div>
+    </header>
+
+    <main class="display-grid">
+      <section id="nowCalling" class="now-calling" aria-live="assertive">
+        <p id="nowLabel" class="now-label">Now calling</p>
+        <div id="callingNumber" class="calling-number">—</div>
+        <div id="callingName" class="calling-name">Please wait</div>
+        <div id="callingNote" class="calling-note">No appointment has been called yet.</div>
+      </section>
+
+      <aside class="display-side">
+        <section class="side-card">
+          <h2>Up next</h2>
+          <ol id="upNext" class="queue-list"><li class="muted">No one waiting</li></ol>
+        </section>
+        <section class="side-card">
+          <h2>Latest updates</h2>
+          <ul id="latestUpdates" class="updates-list"><li class="muted">No updates yet</li></ul>
+        </section>
+      </aside>
+    </main>
+
+    <div id="soundOverlay" class="sound-overlay">
+      <div class="sound-dialog">
+        <h2>Enable sound announcements?</h2>
+        <p>Browsers only play sound after a click on the page. Click below once so this screen can
+           chime and read out each new appointment.</p>
+        <button type="button" class="btn btn-primary btn-lg ks-control" data-action="enableSound">🔊 Enable sound</button>
+        <button type="button" class="btn btn-link ks-control" data-action="dismissOverlay">Continue without sound</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

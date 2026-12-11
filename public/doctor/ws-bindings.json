@@ -1,0 +1,6 @@
+[
+  { "event": "open", "action": "onOpen" },
+  { "event": "message", "type": "state", "action": "onState" },
+  { "event": "close", "action": "onClose" },
+  { "event": "error", "action": "onError" }
+]
