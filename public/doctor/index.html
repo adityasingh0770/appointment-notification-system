@@ -46,6 +46,12 @@
           <input id="mobileNumber" name="mobileNumber" type="tel" inputmode="numeric" maxlength="10"
                  autocomplete="off" placeholder="10-digit mobile" required>
 
+          <label class="check">
+            <input id="priority" name="priority" type="checkbox">
+            <span class="check-box" aria-hidden="true"></span>
+            <span><strong>Priority</strong> <span class="muted">· senior citizen, pregnant or emergency — called first</span></span>
+          </label>
+
           <button type="submit" class="btn btn-primary btn-block">Register &amp; get appointment no.</button>
           <p id="formMessage" class="form-message" role="status" aria-live="polite"></p>
         </form>
@@ -67,6 +73,9 @@
         <div class="stat"><span class="stat-value" id="statWaiting">0</span><span class="stat-label">Waiting</span></div>
         <div class="stat"><span class="stat-value" id="statCalled">0</span><span class="stat-label">Called</span></div>
         <div class="stat"><span class="stat-value" id="statCompleted">0</span><span class="stat-label">Completed</span></div>
+        <p class="stat-note" id="consultNote" title="Median of the last 10 consultations; used for wait estimates">
+          Typical consultation: <strong id="statConsult">—</strong>
+        </p>
       </section>
 
       <section class="card table-card">
@@ -92,11 +101,12 @@
                 <th>Status</th>
                 <th>Registered</th>
                 <th>Called</th>
+                <th>Est. wait</th>
                 <th class="actions-col">Actions</th>
               </tr>
             </thead>
             <tbody id="appointmentRows">
-              <tr><td colspan="7" class="muted center">Loading…</td></tr>
+              <tr><td colspan="8" class="muted center">Loading…</td></tr>
             </tbody>
           </table>
         </div>

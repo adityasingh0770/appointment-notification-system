@@ -1,5 +1,10 @@
 import {readFile} from "node:fs/promises";
 import {dataUrl, STATUS} from "../api/v1/appointments/rules.js";
+// Same module the browsers use, so the server and the screens agree on queue order.
+import {buildQueue, consultMinutes, DEFAULT_CONSULT_MINUTES} from "../public/js/shared/queue.js";
+
+// CONSULT_MINUTES sets the wait-time estimate used until there is consultation history.
+const fallbackMinutes = Number(process.env.CONSULT_MINUTES) || DEFAULT_CONSULT_MINUTES;
 
 /**
  * The currently called appointment is the "Called" one with the latest calledAt.
@@ -19,17 +24,25 @@ export function findLastCalled(appointments) {
         .sort((a, b) => b.calledAt.localeCompare(a.calledAt))[0] ?? null;
 }
 
-/** Full state message sent to every screen: { type: "state", appointments, current, lastCalled }. */
+/**
+ * Full state message sent to every screen:
+ * { type: "state", appointments, current, lastCalled, queue, consultMinutes }.
+ * queue = waiting patients in calling order, with position and estimated wait.
+ */
 export async function buildSnapshot(cause = "sync") {
     const appointments = JSON.parse(await readFile(dataUrl, "utf8"))
         .sort((a, b) => a.appointmentNo - b.appointmentNo);
+    const current = findCurrent(appointments);
+    const minutes = consultMinutes(appointments, fallbackMinutes);
 
     return {
         type: "state",
         cause,
         appointments,
-        current: findCurrent(appointments),
+        current,
         lastCalled: findLastCalled(appointments),
+        queue: buildQueue(appointments, current, Date.now(), minutes),
+        consultMinutes: minutes,
         serverTime: new Date().toISOString()
     };
 }

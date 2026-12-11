@@ -30,6 +30,8 @@
       <div class="topbar-right">
         <span id="clock" class="clock">--:--</span>
         <span id="connectionStatus" class="pill offline">Connecting…</span>
+        <button type="button" id="langToggle" class="btn btn-ghost ks-control" data-action="toggleLang"
+                title="Show and announce in Hindi as well">EN</button>
         <button type="button" id="soundToggle" class="btn btn-ghost ks-control" data-action="toggleSound"
                 aria-pressed="false">🔇 Sound off</button>
       </div>
@@ -38,6 +40,7 @@
     <main class="display-grid">
       <section id="nowCalling" class="now-calling" aria-live="assertive">
         <p id="nowLabel" class="now-label">Now calling</p>
+        <p id="nowLabelHi" class="now-label hi-only" lang="hi"></p>
         <div id="callingNumber" class="calling-number">—</div>
         <div id="callingName" class="calling-name">Please wait</div>
         <div id="callingNote" class="calling-note">No appointment has been called yet.</div>
@@ -45,11 +48,11 @@
 
       <aside class="display-side">
         <section class="side-card">
-          <h2>Up next</h2>
+          <h2>Up next <span class="hi-only" lang="hi">· आगे</span></h2>
           <ol id="upNext" class="queue-list"><li class="muted">No one waiting</li></ol>
         </section>
         <section class="side-card">
-          <h2>Latest updates</h2>
+          <h2>Latest updates <span class="hi-only" lang="hi">· ताज़ा जानकारी</span></h2>
           <ul id="latestUpdates" class="updates-list"><li class="muted">No updates yet</li></ul>
         </section>
       </aside>

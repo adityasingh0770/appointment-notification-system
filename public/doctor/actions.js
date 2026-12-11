@@ -3,6 +3,7 @@ import controlInstructions from "../js/shared/control-instructions.json" with { 
 import { control } from "dom-primitive-controller";
 import { api } from "../js/shared/api.js";
 import { state, syncIfOffline, applySnapshot } from "./state.js";
+import { buildQueue, formatEta } from "../js/shared/queue.js";
 
 const NAME_MIN = 2;
 const MOBILE_PATTERN = /^[0-9]{10}$/;
@@ -35,14 +36,16 @@ const clickHandlers = {
     call: id => api.setStatus(id, "Called"),
     recall: id => api.setStatus(id, "Called"),       // refreshes calledAt -> display re-announces
     complete: id => api.setStatus(id, "Completed"),
+    skip: id => api.skip(id),                         // no-show: back of the queue
     delete: id => {
         const item = state.appointments.find(a => String(a.id) === String(id));
         const label = item ? `#${item.appointmentNo} (${item.patientName})` : "this appointment";
         if (!confirm(`Delete appointment ${label}? This cannot be undone.`)) return null;
         return api.remove(id);
     },
+    // The queue (shared/queue.js) puts priority patients first and skipped ones last.
     callNext: () => {
-        const next = state.appointments.find(a => a.status === "Waiting");
+        const next = state.queue[0];
         return next ? api.setStatus(next.id, "Called") : null;
     }
 };
@@ -56,6 +59,7 @@ export const actions = {
         const form = event.target;
         const patientName = form.patientName.value.trim();
         const mobileNumber = form.mobileNumber.value.trim();
+        const priority = form.priority.checked;
 
         if (patientName.length < NAME_MIN) {
             shake(form.patientName);
@@ -69,11 +73,17 @@ export const actions = {
         const submit = form.querySelector("button[type=submit]");
         submit.disabled = true;
         try {
-            const created = await api.register(patientName, mobileNumber);
-            setFormMessage(`Registered ${created.patientName} — appointment #${created.appointmentNo}`, "success");
+            const created = await api.register(patientName, mobileNumber, priority);
+            await syncIfOffline();
+            // The live update may arrive just before or after this response, so place the
+            // new patient in the queue from what we know now.
+            const others = state.appointments.filter(a => a.id !== created.id);
+            const place = buildQueue([...others, created], state.current, Date.now(), state.consultMinutes ?? undefined)
+                .find(q => q.id === created.id);
+            const wait = place ? ` · queue position ${place.position}, wait ${formatEta(place.etaMinutes)}` : "";
+            setFormMessage(`Registered ${created.patientName} — appointment #${created.appointmentNo}${wait}`, "success");
             form.reset();
             form.patientName.focus();
-            await syncIfOffline();
         } catch (error) {
             setFormMessage(error.message, "error");
         } finally {

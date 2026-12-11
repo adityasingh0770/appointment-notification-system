@@ -419,3 +419,47 @@ body.display {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------- extra features: priority, skip, wait estimates, Hindi ---------- */
+.check {
+  position: relative;
+  display: flex; align-items: center; gap: 10px; margin: 16px 0 0; font-weight: 500;
+  cursor: pointer; user-select: none; color: var(--text);
+}
+.check input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.check-box {
+  flex: none; width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid #cfd6e8;
+  background: var(--surface-2); display: grid; place-items: center;
+  transition: background 0.2s, border-color 0.2s, transform 0.2s var(--ease-spring);
+}
+.check-box::after {
+  content: "★"; font-size: 0.8rem; color: #fff; transform: scale(0);
+  transition: transform 0.25s var(--ease-spring);
+}
+.check input:checked + .check-box { background: linear-gradient(135deg, #f59e0b, #ea580c); border-color: transparent; transform: scale(1.06); }
+.check input:checked + .check-box::after { transform: scale(1); }
+.check input:focus-visible + .check-box { box-shadow: 0 0 0 4px rgba(59, 91, 253, 0.18); }
+.check .muted { font-size: 0.85rem; }
+
+.tag {
+  display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+  vertical-align: 2px; margin-left: 4px; white-space: nowrap;
+}
+.tag-priority { background: #fff1d6; color: #b45309; }
+.tag-skipped { background: #f1f2f6; color: var(--muted); }
+.display .tag-priority { background: rgba(252, 211, 77, 0.18); color: #fcd34d; }
+.queue-pos { font-weight: 700; display: block; font-size: 0.88rem; }
+.stat-note { margin: 4px 2px 0; font-size: 0.85rem; color: var(--muted); }
+.stat-note strong { color: var(--text); }
+
+.queue-list li { align-items: center; }
+.queue-name { flex: 1; min-width: 0; }
+.queue-eta { font-size: 0.95rem; font-weight: 600; color: #9fb0d8; white-space: nowrap; }
+.queue-list li.queue-more { font-size: 1rem; justify-content: center; background: none; }
+
+.hi-only { display: none; }
+body.bilingual .hi-only { display: inline; }
+body.bilingual p.hi-only { display: block; }
+#nowLabelHi { margin-top: 6px; letter-spacing: 0.08em; font-size: 1.05rem; }
+.hi-line { display: block; margin-top: 6px; font-size: 0.95em; opacity: 0.85; }
+.queue-list .hi-line { font-size: 0.8em; }

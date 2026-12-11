@@ -4,6 +4,7 @@
 // The screen is re-rendered on every live update, so animations are only added
 // to what actually changed (a new row, a new status, a new call, a new count).
 import { escapeHtml, formatTime } from "../js/shared/format.js";
+import { formatEta } from "../js/shared/queue.js";
 
 let firstRender = true;
 const lastStatusById = new Map();   // id -> status at the previous render
@@ -18,11 +19,26 @@ function rowActions(item) {
     if (item.status === "Waiting") parts.push(button("call", item.id, "Call", "btn-call"));
     if (item.status === "Called") {
         parts.push(button("recall", item.id, "Recall", "btn-secondary"));
+        parts.push(button("skip", item.id, "Skip", "btn-secondary"));
         parts.push(button("complete", item.id, "Complete", "btn-complete"));
     }
     if (item.status === "Completed") parts.push(button("call", item.id, "Call again", "btn-secondary"));
     parts.push(button("delete", item.id, "Delete", "btn-danger-ghost"));
     return parts.join("");
+}
+
+/** Small tags after the name: priority star, number of times skipped. */
+function patientTags(item) {
+    let tags = "";
+    if (item.priority) tags += ` <span class="tag tag-priority" title="Senior citizen / pregnant / emergency">★ Priority</span>`;
+    if (item.skipCount) tags += ` <span class="tag tag-skipped" title="Did not come when called">Skipped ×${item.skipCount}</span>`;
+    return tags;
+}
+
+function waitCell(place) {
+    if (!place) return `<span class="muted">—</span>`;
+    return `<span class="queue-pos">${place.position === 1 ? "Next" : `#${place.position} in line`}</span>
+            <span class="muted">${formatEta(place.etaMinutes)}</span>`;
 }
 
 function rowClass(item, state) {
@@ -46,18 +62,20 @@ function renderRows(state) {
         const message = state.appointments.length === 0
             ? "No appointments yet. Register a patient to get started."
             : `No ${state.filter.toLowerCase()} appointments.`;
-        tbody.innerHTML = `<tr><td colspan="7" class="muted center">${message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="muted center">${message}</td></tr>`;
         return;
     }
 
+    const queueById = new Map(state.queue.map(q => [q.id, q]));
     tbody.innerHTML = rows.map(item => `
         <tr class="${rowClass(item, state)}">
           <td class="appt-no">#${item.appointmentNo}</td>
-          <td>${escapeHtml(item.patientName)}</td>
+          <td>${escapeHtml(item.patientName)}${patientTags(item)}</td>
           <td class="mono">${escapeHtml(item.mobileNumber)}</td>
           <td><span class="badge badge-${item.status.toLowerCase()}">${item.status}</span></td>
           <td>${formatTime(item.createdAt)}</td>
           <td>${formatTime(item.calledAt)}</td>
+          <td>${waitCell(queueById.get(item.id))}</td>
           <td class="actions-col">${rowActions(item)}</td>
         </tr>`).join("");
 }
@@ -78,19 +96,20 @@ function renderNowServing(state) {
     } else {
         box.innerHTML = `
           <div class="now-number${animate}">#${current.appointmentNo}</div>
-          <div class="now-name${animate}">${escapeHtml(current.patientName)}</div>
+          <div class="now-name${animate}">${escapeHtml(current.patientName)}${patientTags(current)}</div>
           <div class="muted">Called at ${formatTime(current.calledAt)}</div>
           <div class="now-buttons">
             ${button("recall", current.id, "Recall", "btn-secondary")}
+            ${button("skip", current.id, "Skip (no-show)", "btn-secondary")}
             ${button("complete", current.id, "Mark completed", "btn-complete")}
           </div>`;
     }
 
-    const waiting = state.appointments.filter(a => a.status === "Waiting");
+    const first = state.queue[0];
     const next = document.getElementById("callNextButton");
-    next.disabled = waiting.length === 0;
-    next.textContent = waiting.length
-        ? `Call next waiting (#${waiting[0].appointmentNo})`
+    next.disabled = !first;
+    next.textContent = first
+        ? `Call next: #${first.appointmentNo}${first.priority ? " ★" : ""}`
         : "No one waiting";
 }
 
@@ -106,6 +125,8 @@ function renderStats(state) {
         }
         lastStats[status] = value;
     }
+    document.getElementById("statConsult").textContent =
+        state.consultMinutes ? `${state.consultMinutes} min` : "—";
 }
 
 export function render(state) {

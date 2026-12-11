@@ -38,6 +38,12 @@ export function validatePatient(body, { partial = false } = {}) {
         value.mobileNumber = mobile;
     }
 
+    // Optional: senior citizen / pregnant / emergency patients are called first.
+    if (body.priority !== undefined) {
+        if (typeof body.priority !== "boolean") return { error: "priority must be true or false." };
+        value.priority = body.priority;
+    }
+
     if (body.status !== undefined) {
         if (!ALLOWED_STATUSES.includes(body.status)) {
             return { error: `Status must be one of: ${ALLOWED_STATUSES.join(", ")}.` };
@@ -46,6 +52,20 @@ export function validatePatient(body, { partial = false } = {}) {
     }
 
     return { value };
+}
+
+/**
+ * "Skip" (patient did not come when called): back to Waiting, and behind everyone
+ * already waiting. The status stays one of Waiting / Called / Completed; requeuedAt
+ * moves the patient in the queue order (see public/js/shared/queue.js).
+ */
+export function applySkip(row, now = new Date().toISOString()) {
+    row.status = STATUS.WAITING;
+    row.calledAt = null;
+    row.completedAt = null;
+    row.requeuedAt = now;
+    row.skipCount = (row.skipCount ?? 0) + 1;
+    return row;
 }
 
 /** Sets calledAt / completedAt to match a status change. */

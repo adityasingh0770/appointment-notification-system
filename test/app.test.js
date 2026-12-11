@@ -126,3 +126,68 @@ test("serves both interfaces and only whitelisted vendor packages", async () => 
     assert.equal((await fetch(`http://localhost:${PORT}/vendor/@fontsource-variable/dm-sans/index.css`)).status, 200);
     assert.equal((await fetch(`http://localhost:${PORT}/vendor/@fontsource-variable/../ws/package.json`)).status, 404);
 });
+
+/** Latest snapshot from the server (asks for one with the client "sync" message). */
+async function snapshot() {
+    const { ws, next } = await openSocket();
+    await next();                                   // the "connect" snapshot
+    ws.send(JSON.stringify({ type: "sync" }));
+    const state = await next();
+    ws.close();
+    return state;
+}
+
+test("priority patients are queued ahead of earlier registrations", async () => {
+    assert.equal((await json("POST", BASE, { patientName: "Bad Flag", mobileNumber: "9000000001", priority: "yes" })).status, 400);
+
+    const normal = (await json("POST", BASE, { patientName: "Normal Patient", mobileNumber: "9000000002" })).body;
+    const urgent = (await json("POST", BASE, { patientName: "Senior Citizen", mobileNumber: "9000000003", priority: true })).body;
+    assert.equal(normal.priority, false);
+    assert.equal(urgent.priority, true);
+
+    const { queue } = await snapshot();
+    assert.equal(queue[0].id, urgent.id, "priority patient is first");
+    assert.equal(queue[0].position, 1);
+    assert.ok(queue.findIndex(q => q.id === urgent.id) < queue.findIndex(q => q.id === normal.id));
+});
+
+test("skip sends a no-show to the back of the queue", async () => {
+    const { queue: before } = await snapshot();
+    const target = before.find(q => !q.priority);
+    await json("PUT", `${BASE}/${target.id}`, { status: "Called" });
+
+    const skipped = await json("PUT", `${BASE}/${target.id}`, { skip: true });
+    assert.equal(skipped.status, 200);
+    assert.equal(skipped.body.status, "Waiting", "status stays within Waiting / Called / Completed");
+    assert.equal(skipped.body.calledAt, null);
+    assert.equal(skipped.body.skipCount, 1);
+    assert.ok(skipped.body.requeuedAt);
+
+    const { queue: after } = await snapshot();
+    assert.equal(after.at(-1).id, target.id, "skipped patient is last in line");
+
+    assert.equal((await json("PUT", `${BASE}/${target.id}`, { skip: "no" })).status, 400);
+    await json("PUT", `${BASE}/${target.id}`, { status: "Completed" });
+    assert.equal((await json("PUT", `${BASE}/${target.id}`, { skip: true })).status, 409, "completed cannot be skipped");
+});
+
+test("wait estimates use the median consultation time", async () => {
+    const at = minutesAgo => new Date(Date.now() - minutesAgo * 60000).toISOString();
+    const row = (id, status, extra) => ({
+        id, appointmentNo: id, patientName: `Patient ${id}`, mobileNumber: "9000000000", status,
+        createdAt: at(120 - id), calledAt: null, completedAt: null, ...extra
+    });
+    // Consultations of 4, 6 and 20 minutes -> median 6. Patient 4 has been in for 2 minutes.
+    fs.writeFileSync(dataFile, JSON.stringify([
+        row(1, "Completed", { calledAt: at(60), completedAt: at(56) }),
+        row(2, "Completed", { calledAt: at(50), completedAt: at(44) }),
+        row(3, "Completed", { calledAt: at(40), completedAt: at(20) }),
+        row(4, "Called", { calledAt: at(2) }),
+        row(5, "Waiting"),
+        row(6, "Waiting")
+    ]));
+
+    const state = await snapshot();
+    assert.equal(state.consultMinutes, 6);
+    assert.deepEqual(state.queue.map(q => [q.appointmentNo, q.position, q.etaMinutes]), [[5, 1, 4], [6, 2, 10]]);
+});

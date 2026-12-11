@@ -3,6 +3,14 @@
 
 let audioContext = null;
 let soundEnabled = false;
+let hindi = false;   // also announce in Hindi (bilingual mode)
+
+export const isHindiOn = () => hindi;
+export const setHindi = (on) => { hindi = on; };
+
+/** A Hindi voice, if this computer has one. Voices load asynchronously, so look each time. */
+const hindiVoice = () => window.speechSynthesis?.getVoices().find(v => v.lang.toLowerCase().startsWith("hi"));
+export const hasHindiVoice = () => Boolean(hindiVoice());
 
 export const isSoundEnabled = () => soundEnabled;
 
@@ -35,19 +43,29 @@ function playChime() {
     });
 }
 
-function speak(text) {
+/** Speaks the lines one after another; [text, lang, voice?] each. */
+function speak(lines) {
     if (!("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = 0.9;
-    window.speechSynthesis.speak(utterance);
+    for (const [text, lang, voice] of lines) {
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = lang;
+        if (voice) utterance.voice = voice;
+        utterance.rate = 0.9;
+        window.speechSynthesis.speak(utterance);
+    }
 }
 
-/** Chime, then read out the appointment number and patient name. */
+/**
+ * Chime, then read out the appointment number and patient name, in English and,
+ * in bilingual mode, again in Hindi (only if the computer has a Hindi voice).
+ */
 export function announce(appointment) {
     if (!soundEnabled || !audioContext) return;
     playChime();
-    setTimeout(() => {
-        speak(`Appointment number ${appointment.appointmentNo}. ${appointment.patientName}, please proceed to the doctor.`);
-    }, 1000);
+    const { appointmentNo, patientName } = appointment;
+    const lines = [[`Appointment number ${appointmentNo}. ${patientName}, please proceed to the doctor.`, "en-IN"]];
+    const voice = hindi && hindiVoice();
+    if (voice) lines.push([`अपॉइंटमेंट नंबर ${appointmentNo}. ${patientName}, कृपया डॉक्टर के पास जाइए।`, "hi-IN", voice]);
+    setTimeout(() => speak(lines), 1000);
 }

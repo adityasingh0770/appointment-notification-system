@@ -14,10 +14,13 @@ async function request(path, options = {}) {
 export const api = {
     // No trailing slash: Hono routes are strict, so "/appointments/" would 404.
     list: () => request(""),
-    register: (patientName, mobileNumber) =>
-        request("", { method: "POST", body: JSON.stringify({ patientName, mobileNumber }) }),
+    register: (patientName, mobileNumber, priority = false) =>
+        request("", { method: "POST", body: JSON.stringify({ patientName, mobileNumber, priority }) }),
     setStatus: (id, status) =>
         request(`/${id}`, { method: "PUT", body: JSON.stringify({ status }) }),
+    // No-show: back to Waiting, behind everyone already waiting.
+    skip: (id) =>
+        request(`/${id}`, { method: "PUT", body: JSON.stringify({ skip: true }) }),
     remove: (id) => request(`/${id}`, { method: "DELETE" })
 };
 

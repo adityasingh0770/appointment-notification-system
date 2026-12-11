@@ -1,0 +1,76 @@
+// Queue order and wait-time estimates, shared by the server (realtime/snapshot.js)
+// and both screens, so everyone agrees on who is next and how long the wait is.
+// Pure functions: no DOM, no Node APIs.
+
+export const DEFAULT_CONSULT_MINUTES = 5;
+const SAMPLE_SIZE = 10;          // last N completed consultations
+const MAX_CONSULT_MINUTES = 120; // ignore obviously stale ones (left open over lunch)
+
+const minutesBetween = (from, to) => (Date.parse(to) - Date.parse(from)) / 60000;
+
+/**
+ * Typical consultation length in minutes: the median of the last 10 completed
+ * consultations (calledAt -> completedAt). A median ignores the odd very short
+ * one (e.g. a recall refreshed calledAt) or very long one. Falls back to the
+ * default until there is history.
+ */
+export function consultMinutes(appointments, fallback = DEFAULT_CONSULT_MINUTES) {
+    const durations = appointments
+        .filter(a => a.status === "Completed" && a.calledAt && a.completedAt)
+        .sort((a, b) => b.completedAt.localeCompare(a.completedAt))
+        .slice(0, SAMPLE_SIZE)
+        .map(a => minutesBetween(a.calledAt, a.completedAt))
+        .filter(m => m > 0 && m <= MAX_CONSULT_MINUTES)
+        .sort((a, b) => a - b);
+
+    if (durations.length === 0) return fallback;
+    const mid = Math.floor(durations.length / 2);
+    const median = durations.length % 2 ? durations[mid] : (durations[mid - 1] + durations[mid]) / 2;
+    return Math.max(1, Math.round(median));
+}
+
+/**
+ * Waiting patients in calling order:
+ *  1. priority patients (senior citizen / pregnant / emergency) first,
+ *  2. then by the time they joined the queue: registration time, or the time
+ *     they were skipped (a skipped patient goes behind everyone already waiting).
+ * Rows saved before these features existed simply have no priority / requeuedAt.
+ */
+export function orderWaiting(appointments) {
+    const queuedAt = a => a.requeuedAt ?? a.createdAt;
+    return appointments
+        .filter(a => a.status === "Waiting")
+        .sort((a, b) =>
+            (Boolean(b.priority) - Boolean(a.priority)) ||
+            queuedAt(a).localeCompare(queuedAt(b)) ||
+            a.appointmentNo - b.appointmentNo);
+}
+
+/**
+ * The waiting queue with position (1 = next) and estimated wait in minutes.
+ * The patient being seen now is assumed to need the rest of a typical consultation.
+ */
+export function buildQueue(appointments, current, now = Date.now(), minutes = consultMinutes(appointments)) {
+    const remainingForCurrent = current?.calledAt
+        ? Math.max(0, minutes - minutesBetween(current.calledAt, new Date(now).toISOString()))
+        : 0;
+
+    return orderWaiting(appointments).map((a, index) => ({
+        id: a.id,
+        appointmentNo: a.appointmentNo,
+        patientName: a.patientName,
+        priority: Boolean(a.priority),
+        skipCount: a.skipCount ?? 0,
+        position: index + 1,
+        etaMinutes: Math.round(remainingForCurrent + index * minutes)
+    }));
+}
+
+/** "now", "~1 min", "~12 min", "~1 h 5 min". */
+export function formatEta(minutes) {
+    if (minutes <= 0) return "now";
+    if (minutes < 60) return `~${minutes} min`;
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    return m ? `~${h} h ${m} min` : `~${h} h`;
+}
