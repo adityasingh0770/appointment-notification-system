@@ -2,6 +2,16 @@
 
 The assessment specifies Node.js, HTML/CSS/JavaScript, JSON-file storage, and the registration/doctor and display interfaces. It does not prescribe a hosting provider or require a live URL. This deployment keeps the existing stack and uses one Node process, with HTTP and WebSockets on the same port.
 
+## Current interview demo
+
+The application is deployed at [appointment-notification-system-yuaw.onrender.com](https://appointment-notification-system-yuaw.onrender.com/). The Render Blueprint is named `aditya-appointment-demo`, and its Free Node service is `appointment-notification-system-yuaw`, sourced from this repository's `main` branch.
+
+Open the [doctor console](https://appointment-notification-system-yuaw.onrender.com/doctor/) and sign in using `STAFF_PIN` from that service's **Environment** page. Then open the [display](https://appointment-notification-system-yuaw.onrender.com/display/) in the same browser, or use **Pair display** for another device. Do not publish the PIN with the demo link.
+
+Deployment verification confirmed `/healthz` returns HTTP 200 with `{ "status": "ok" }`, hosted staff sign-in succeeds, both screens connect live, and the console reports the connected display. An unauthenticated appointment-list request returns HTTP 401. The demo starts with an empty queue.
+
+The free service can sleep after inactivity, and its JSON data and sessions are lost when it restarts, redeploys or spins down. See the storage limits below before using the demo.
+
 ## Free Render interview demo
 
 [Deploy this repository to Render](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Fadityasingh0770%2Fappointment-notification-system)
