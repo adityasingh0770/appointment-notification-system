@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 export const UNDO_WINDOW_MS = 30000;
-const editableFields = ["patientName", "mobileNumber", "priority", "status", "calledAt",
+const editableFields = ["patientName", "mobileNumber", "age", "gender", "emergency", "pregnant", "priority", "status", "calledAt",
     "completedAt", "requeuedAt", "skipCount", "deletedAt", "callId"];
 export const beforeImage = row => Object.fromEntries(editableFields.map(key => [key, row[key] ?? null]));
 
@@ -24,7 +24,7 @@ export function undoAction(row, eventId, expectedRevision, now = Date.now()) {
     if (!event.before || event.action === "undo") return { error: "This action cannot be undone.", status: 409 };
     if (now - Date.parse(event.at) > UNDO_WINDOW_MS) return { error: "The 30-second undo window has expired.", status: 410 };
     for (const field of editableFields) {
-        if (event.before[field] === null) delete row[field];
+        if (event.before[field] == null) delete row[field];
         else row[field] = event.before[field];
     }
     recordAction(row, "undo", null, { now, undoOf: event.id });

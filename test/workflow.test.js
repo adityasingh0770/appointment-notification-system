@@ -21,7 +21,7 @@ async function request(method, route, body, extraHeaders = {}) {
     return { status: response.status, body: await response.json(), headers: response.headers };
 }
 const appointments = "/api/v1/appointments";
-const create = async () => (await request("POST", appointments, { patientName: `Test Patient ${++sequence}`, mobileNumber: "9000000000" })).body;
+const create = async () => (await request("POST", appointments, { patientName: `Test Patient ${++sequence}`, mobileNumber: "9000000000", age: 30, gender: "Male" })).body;
 const update = (id, body) => request("PUT", `${appointments}/${id}`, body);
 
 async function start() {
@@ -111,7 +111,7 @@ test("displays connect without pairing and receive redacted snapshots", async ()
     const display = await openSocket("display", { screen: "Reception" });
     const state = await display.next();
     assert.ok(state.appointments.some(a => a.id === patient.id));
-    assert.ok(state.appointments.every(a => !Object.hasOwn(a, "mobileNumber") && !Object.hasOwn(a, "ticket") && !Object.hasOwn(a, "history")));
+    assert.ok(state.appointments.every(a => ["mobileNumber", "ticket", "history", "age", "gender", "pregnant", "emergency"].every(field => !Object.hasOwn(a, field))));
     assert.equal(state.activity, undefined);
     const closed = new Promise(resolve => display.ws.once("close", resolve));
     display.ws.close(); await closed;
@@ -134,7 +134,7 @@ test("QR tickets save only token hashes and reveal only that patient's queue sta
     const status = await request("GET", "/api/ticket/status", undefined, headers);
     assert.equal(status.status, 200);
     assert.equal(status.body.appointmentNo, patient.appointmentNo);
-    for (const key of ["patientName", "mobileNumber", "appointments", "history", "queue", "id", "ticket"]) assert.equal(status.body[key], undefined);
+    for (const key of ["patientName", "mobileNumber", "age", "gender", "pregnant", "emergency", "appointments", "history", "queue", "id", "ticket"]) assert.equal(status.body[key], undefined);
     assert.equal(status.headers.get("cache-control"), "no-store");
     assert.equal((await request("GET", "/api/ticket/status")).status, 404);
     const patientSocket = await openSocket("ticket");

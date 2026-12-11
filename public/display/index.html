@@ -33,7 +33,7 @@
         <button type="button" id="langToggle" class="btn btn-ghost ks-control" data-action="toggleLang"
                 title="Show and announce in Hindi as well">EN</button>
         <button type="button" id="soundToggle" class="btn btn-ghost ks-control" data-action="toggleSound"
-                aria-pressed="false">🔇 Sound off</button>
+                aria-pressed="false" title="Tap to enable announcements" aria-label="Enable sound announcements">🔇 Sound</button>
       </div>
     </header>
 
@@ -58,16 +58,6 @@
       </aside>
     </main>
 
-    <div id="soundOverlay" class="sound-overlay">
-      <div class="sound-dialog">
-        <span class="sound-icon" aria-hidden="true">🔔</span>
-        <h2>Enable sound announcements?</h2>
-        <p>Browsers only play sound after a click on the page. Click below once so this screen can
-           chime and read out each new appointment.</p>
-        <button type="button" class="btn btn-primary btn-lg ks-control" data-action="enableSound">🔊 Enable sound</button>
-        <button type="button" class="btn btn-link ks-control" data-action="dismissOverlay">Continue without sound</button>
-      </div>
-    </div>
   </div>
 </body>
 </html>

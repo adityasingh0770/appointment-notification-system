@@ -6,6 +6,7 @@
 import { escapeHtml, formatTime } from "../js/shared/format.js";
 import { formatEta } from "../js/shared/queue.js";
 import { renderDelivery, renderActivity } from "./operations.js";
+import { priorityReasons } from "../js/shared/patient-priority.js";
 
 let firstRender = true;
 const lastStatusById = new Map();   // id -> status at the previous render
@@ -15,24 +16,24 @@ const lastStats = {};
 const button = (action, id, label, variant) =>
     `<button type="button" class="btn btn-sm ${variant} ks-control" data-action="${action}" data-id="${id}">${label}</button>`;
 
-function rowActions(item) {
-    const parts = [];
+function rowActions(item, expanded = false) {
+    const parts = [], more = [];
     if (item.status === "Waiting") parts.push(button("call", item.id, "Call", "btn-call"));
     if (item.status === "Called") {
-        parts.push(button("recall", item.id, "Recall", "btn-secondary"));
-        parts.push(button("skip", item.id, "Skip", "btn-secondary"));
+        more.push(button("recall", item.id, "Recall", "btn-secondary"));
+        more.push(button("skip", item.id, "Skip", "btn-secondary"));
         parts.push(button("complete", item.id, "Complete", "btn-complete"));
     }
     if (item.status === "Completed") parts.push(button("call", item.id, "Call again", "btn-secondary"));
-    parts.push(button("ticket", item.id, item.ticketActive ? "Replace ticket" : "QR ticket", "btn-secondary"));
-    parts.push(button("delete", item.id, "Delete", "btn-danger-ghost"));
-    return parts.join("");
+    more.push(button("ticket", item.id, item.ticketActive ? "Replace ticket" : "QR ticket", "btn-secondary"));
+    more.push(button("delete", item.id, "Delete", "btn-danger-ghost"));
+    return `<div class="row-actions">${parts.join("")}<details class="row-more" data-appointment-id="${item.id}" ${expanded ? "open" : ""}><summary aria-label="More actions for appointment ${item.appointmentNo}">More</summary><div class="row-menu">${more.join("")}</div></details></div>`;
 }
 
 /** Small tags after the name: priority star, number of times skipped. */
 function patientTags(item) {
     let tags = "";
-    if (item.priority) tags += ` <span class="tag tag-priority" title="Senior citizen / pregnant / emergency">★ Priority</span>`;
+    for (const reason of priorityReasons(item)) tags += ` <span class="tag ${reason === "Emergency" ? "tag-emergency" : "tag-priority"}">${escapeHtml(reason)}</span>`;
     if (item.skipCount) tags += ` <span class="tag tag-skipped" title="Did not come when called">Skipped ×${item.skipCount}</span>`;
     return tags;
 }
@@ -56,6 +57,7 @@ function rowClass(item, state) {
 
 function renderRows(state) {
     const tbody = document.getElementById("appointmentRows");
+    const expanded = new Set([...tbody.querySelectorAll(".row-more[open]")].map(menu => menu.dataset.appointmentId));
     const rows = state.filter === "All"
         ? state.appointments
         : state.appointments.filter(a => a.status === state.filter);
@@ -64,7 +66,7 @@ function renderRows(state) {
         const message = state.appointments.length === 0
             ? "No appointments yet. Register a patient to get started."
             : `No ${state.filter.toLowerCase()} appointments.`;
-        tbody.innerHTML = `<tr><td colspan="8" class="muted center">${message}</td></tr>`;
+        tbody.innerHTML = `<tr class="empty-row"><td colspan="5" class="muted center">${message}</td></tr>`;
         return;
     }
 
@@ -72,13 +74,12 @@ function renderRows(state) {
     tbody.innerHTML = rows.map(item => `
         <tr class="${rowClass(item, state)}">
           <td class="appt-no">#${item.appointmentNo}</td>
-          <td>${escapeHtml(item.patientName)}${patientTags(item)}</td>
-          <td class="mono">${escapeHtml(item.mobileNumber)}</td>
-          <td><span class="badge badge-${item.status.toLowerCase()}">${item.status}</span></td>
-          <td>${formatTime(item.createdAt)}</td>
-          <td>${formatTime(item.calledAt)}</td>
-          <td>${waitCell(queueById.get(item.id))}</td>
-          <td class="actions-col">${rowActions(item)}</td>
+          <td class="patient-cell"><strong>${escapeHtml(item.patientName)}</strong>
+            <span class="patient-meta">${item.age != null ? `${item.age} years · ` : ""}${item.gender ? `${escapeHtml(item.gender)} · ` : ""}${escapeHtml(item.mobileNumber)}</span>
+            <span class="patient-tags">${patientTags(item)}</span></td>
+          <td class="status-cell"><span class="badge badge-${item.status.toLowerCase()}">${item.status}</span></td>
+          <td class="wait-cell">${waitCell(queueById.get(item.id))}</td>
+          <td class="actions-col">${rowActions(item, expanded.has(String(item.id)))}</td>
         </tr>`).join("");
 }
 

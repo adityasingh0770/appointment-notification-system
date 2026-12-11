@@ -11,11 +11,9 @@ import { rerender } from "./render.js";
 
 // Optional URL settings:
 //   ?screen=Hall%20B  label for this screen when several displays are used
-//   ?sound=off        silent screen: skip the "Enable sound" prompt
 //   ?lang=hi          English + Hindi labels and announcements (or use the EN button)
 const params = new URLSearchParams(location.search);
 if (params.get("screen")) document.getElementById("screenLabel").textContent = params.get("screen");
-if (params.get("sound") === "off") document.getElementById("soundOverlay").hidden = true;
 applyLanguage(params.has("lang") ? params.get("lang") === "hi" : localStorage.getItem("displayHindi") === "1");
 
 const clock = document.getElementById("clock");

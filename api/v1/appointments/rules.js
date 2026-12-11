@@ -2,6 +2,7 @@
 // Added on top of the generated handlers (which only read/write the JSON file).
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { GENDERS } from "../../../public/js/shared/patient-priority.js";
 
 // Location of the JSON "database". APPOINTMENTS_FILE lets tests use a temp file.
 export const dataUrl = process.env.APPOINTMENTS_FILE
@@ -38,11 +39,24 @@ export function validatePatient(body, { partial = false } = {}) {
         value.mobileNumber = mobile;
     }
 
-    // Optional: senior citizen / pregnant / emergency patients are called first.
-    if (body.priority !== undefined) {
-        if (typeof body.priority !== "boolean") return { error: "priority must be true or false." };
-        value.priority = body.priority;
+    if (body.age !== undefined || !partial) {
+        if (!Number.isInteger(body.age) || body.age < 0 || body.age > 120) {
+            return { error: "Age must be a whole number from 0 to 120." };
+        }
+        value.age = body.age;
     }
+    if (body.gender !== undefined || !partial) {
+        if (!GENDERS.includes(body.gender)) return { error: "Choose a valid gender." };
+        value.gender = body.gender;
+    }
+    for (const field of ["emergency", "pregnant"]) {
+        if (body[field] !== undefined || !partial) {
+            if (body[field] !== undefined && typeof body[field] !== "boolean") return { error: `${field} must be true or false.` };
+            value[field] = body[field] ?? false;
+        }
+    }
+    if (value.pregnant && value.gender && value.gender !== "Female") return { error: "Pregnancy priority requires Female as the selected gender." };
+    if (body.priority !== undefined || body.priorityRank !== undefined) return { error: "Priority is calculated from age, emergency and pregnancy details." };
 
     if (body.status !== undefined) {
         if (!ALLOWED_STATUSES.includes(body.status)) {

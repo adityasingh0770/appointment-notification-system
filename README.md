@@ -20,7 +20,7 @@ Built with Node.js, plain HTML/CSS/JavaScript and KeshavSoft libraries (see [Kes
 | --- | --- |
 | ![Doctor interface](screenshots/doctor-interface.png) | ![Display interface](screenshots/display-interface.png) |
 
-More screenshots are in [`screenshots/`](screenshots/): the home page, the display in English + Hindi mode, and the display's "Enable sound" prompt.
+Earlier interface screenshots are in [`screenshots/`](screenshots/). The current interface uses a compact desktop table and appointment cards on phones.
 
 **Hosting:** [Deploy the free interview demo to Render](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Fadityasingh0770%2Fappointment-notification-system). See [deployment instructions and storage limits](docs/deployment.md). The free service's JSON data resets on host restarts; durable records need persistent disk storage.
 
@@ -45,7 +45,7 @@ Then open:
 | Registration / Doctor | http://localhost:3000/doctor/ |
 | Display | http://localhost:3000/display/ |
 
-Open the Display in a second window, another browser tab or a TV on the same network (`http://<your-PC-IP>:3000/display/`). Click **Enable sound** on it once, because browsers only play audio after a click on the page.
+Open the Display in a second window, another browser tab or a TV on the same network (`http://<your-PC-IP>:3000/display/`). It opens without a sound popup. Tap the small **Sound** button to enable announcements; browsers require a user interaction before playing audio.
 
 **Direct access:** open `/doctor/` to manage the queue and `/display/` on each waiting-room screen. No PIN, account, or device pairing is required.
 
@@ -66,21 +66,20 @@ Settings, all optional:
 | `APPOINTMENTS_FILE` env var | `data/appointments.json` | Location of the JSON data file |
 | `PUBLIC_BASE_URL` env var | Render's `RENDER_EXTERNAL_URL`, otherwise request origin | Reachable origin used for QR links and browser/WebSocket origin checks |
 | `/display/?screen=Hall%20B` | — | Label shown on a display, for clinics with several screens |
-| `/display/?sound=off` | — | Silent display: skips the "Enable sound" prompt |
 
 ---
 
 ## How to use it
 
-1. On the **Doctor** screen, enter the patient's name and 10-digit mobile number and click **Register**. The patient gets the next appointment number (#1, #2, …) with status **Waiting**.
+1. On the **Doctor** screen, enter the patient's name, 10-digit mobile number, age in whole years (0–120), and gender. Mark **Emergency** if applicable. Selecting **Female** reveals the optional **Pregnant** checkbox; choosing another gender clears it. Click **Register patient** to receive a sequential appointment number with status **Waiting**.
 2. Click **Call** on a row, or **Call next** (it follows the queue order: priority first, skipped patients last). The appointment becomes **Called**. Every Display screen shows it immediately, flashes, chimes, and reads out "Appointment number 3. Arjun Reddy, please proceed to the doctor."
 3. **Recall** calls the same patient again, so the display announces them again.
 4. **Complete** (or **Mark completed**) sets the status to **Completed**. If another appointment is still Called, the display returns to it silently. Otherwise it shows the last called appointment with its latest status.
 5. **Delete** removes an appointment after a confirmation. **Call again** re-calls a completed patient. The **Show** filter limits the table to one status.
-6. Tick **Priority** when registering a senior citizen, pregnant or emergency patient: they go to the front of the queue. **Skip** sends a called patient who did not turn up to the back of the queue. The **Est. wait** column and the display's "Up next" list show each waiting patient's place and estimated wait. See [Extra features](#extra-features-beyond-the-brief).
-7. **Display confirmations** shows which screens reported rendering the current call, their acknowledgement time, connection status and sound setting. A screen going offline keeps its previous receipt visible. These are browser-reported confirmations; they do not verify the physical screen or speaker. Use Recall when you intentionally want a fresh announcement and fresh confirmations.
-8. Use **QR ticket** on a patient row to generate a private link valid for 24 hours. The dialog supports opening, copying and printing it. **Replace ticket** revokes the old link. The patient can enable sound once and keep the page open for a turn announcement; no SMS service or mobile app is needed.
-9. **Action history** records registrations, calls, recalls, edits, skips, completions, removals and reversals. Use **Undo** within 30 seconds to restore the previous appointment state. Undo checks the event ID and revision, so it cannot overwrite a later change by another operator. A reversal stays in history; there is no redo. Removed appointments are hidden from the live queue but retained in the JSON file for history and undo.
+6. Priority is calculated automatically: emergencies first; then seniors aged 60+ and pregnant female patients; then the regular queue. Patients within each group follow arrival order. The preview explains the priority before registration. **Skip** moves a no-show to the back of their group. The **Wait** column and the display's "Up next" list show the resulting queue order.
+7. Expand **Display connections** to see which screens reported rendering the current call, their acknowledgement time, connection status and sound setting. A screen going offline keeps its previous receipt visible. These are browser-reported confirmations; they do not verify the physical screen or speaker. Use Recall when you intentionally want a fresh announcement and fresh confirmations.
+8. Open **More → QR ticket** on a patient row to generate a private link valid for 24 hours. The dialog supports opening, copying and printing it. **Replace ticket** revokes the old link. The patient can enable sound once and keep the page open for a turn announcement; no SMS service or mobile app is needed.
+9. Expand **Activity & undo** to review registrations, calls, recalls, edits, skips, completions, removals and reversals. Use **Undo** within 30 seconds to restore the previous appointment state, including demographic and priority changes. Undo checks the event ID and revision, so it cannot overwrite a later change by another operator. A reversal stays in history; there is no redo. Removed appointments are hidden from the live queue but retained in the JSON file for history and undo.
 
 ---
 
@@ -128,7 +127,7 @@ Browser: Doctor (/doctor/)                         Browser: Display (/display/) 
 - **Atomic JSON writes.** `withWriteLock` serializes read/modify/write operations. `storage/appointments.js` writes a temporary file and renames it over the data file, so readers cannot observe a truncated write. An appointment and its history are saved together. Removed rows remain archived, preventing token-number reuse.
 - **Ticket credentials.** Ticket tokens contain 32 random bytes, expire after 24 hours and travel in the URL fragment and the initial WebSocket subscription, rather than a server-visible query string. Only SHA-256 hashes of these tokens are stored. Reissuing a ticket invalidates the old link. Doctor and display access is open; the role-specific projections organize screen content and do not restrict access to the public doctor console.
 - **Undo is a new event.** Before-images and revisions are stored inside the appointment's history. The server requires the exact latest event and revision within 30 seconds. It restores the old fields and appends a reversal instead of erasing history. Actions are labelled Staff; this is not a multi-user identity system.
-- **Validation on both sides.** The name must be 2–60 characters (extra spaces are trimmed). The mobile must be exactly 10 digits (spaces and dashes are removed). Status must be Waiting, Called or Completed. Only name, mobile, priority and status can be changed through the API (plus `skip`); `id`, `appointmentNo` and the timestamps are set by the server.
+- **Validation on both sides.** The name must be 2–60 characters (extra spaces are trimmed), mobile exactly 10 digits, age an integer from 0–120, and gender one of Female, Male, Other or Prefer not to say. Emergency and pregnancy are booleans; pregnancy requires Female. The server derives priority from these fields and rejects attempts to submit `priority` or `priorityRank`. Status stays Waiting, Called or Completed; IDs and timestamps are server-managed. Updating age or conditions recalculates priority.
 - **Auto-reconnect.** If the server restarts, screens show "Reconnecting…", retry with backoff (1s → 10s) and resync automatically.
 - **Prototype scope.** One Node process serves an open-access interview demo using fictional records. When HTTPS is terminated by a reverse proxy, set `PUBLIC_BASE_URL` to the external HTTPS origin for QR links and origin checks. The data file stays outside the public static directory.
 - **Hosting health check.** `/healthz` verifies readable JSON and a writable data directory, returning only `ok` or `unavailable`. Render's public HTTPS URL is detected automatically; another reverse proxy can use `PUBLIC_BASE_URL`. See [deployment details](docs/deployment.md).
@@ -140,6 +139,10 @@ Browser: Doctor (/doctor/)                         Browser: Display (/display/) 
   "id": 1797019513945,
   "appointmentNo": 3,
   "patientName": "Arjun Reddy",
+  "age": 35,
+  "gender": "Male",
+  "emergency": false,
+  "pregnant": false,
   "mobileNumber": "9000012345",
   "priority": false,
   "status": "Called",
@@ -149,7 +152,7 @@ Browser: Doctor (/doctor/)                         Browser: Display (/display/) 
 }
 ```
 
-Two optional fields appear only after a skip: `requeuedAt` (when the patient was sent to the back of the queue) and `skipCount`. Rows saved before these features existed have no `priority`, `requeuedAt` or `skipCount`, and are treated as not priority and never skipped.
+Two optional fields appear only after a skip: `requeuedAt` (when the patient was sent to the back of the queue) and `skipCount`. Older records without demographics continue to work, including any previously saved manual priority. New registrations require age and gender. Responses include the calculated `priorityRank` (2 emergency, 1 senior/pregnancy, 0 regular); display snapshots omit age, gender, mobile and condition fields.
 
 New mutations also maintain `revision`, `history` and a unique `callId` for each call or recall. A ticket adds `{ hash, expiresAt }` under `ticket`; removal adds `deletedAt`. Staff responses omit token hashes and history before-images. Display responses additionally omit mobile numbers and the staff action feed. Old JSON rows work without a migration. Active staff/display session hashes are kept in `<APPOINTMENTS_FILE>.access.json`, which is ignored by Git. Sessions, tickets and action history survive a server restart; display receipts are live process state and are collected again after reconnecting.
 
@@ -158,9 +161,9 @@ New mutations also maintain `revision`, `history` and a unique `callId` for each
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/v1/appointments` | List all appointments (ordered by number) |
-| POST | `/api/v1/appointments` | Register `{ patientName, mobileNumber, priority? }` → 201 with the new appointment |
+| POST | `/api/v1/appointments` | Register `{ patientName, mobileNumber, age, gender, emergency?, pregnant? }` → 201 with calculated priority |
 | GET | `/api/v1/appointments/:id` | Read one |
-| PUT | `/api/v1/appointments/:id` | Update `{ status }` and/or `{ patientName, mobileNumber, priority }`, or `{ "skip": true }` (no-show → back of the queue; 409 for a Completed appointment) |
+| PUT | `/api/v1/appointments/:id` | Update status or patient details (`patientName`, `mobileNumber`, `age`, `gender`, `emergency`, `pregnant`), or `{ "skip": true }`; priority is recalculated |
 | DELETE | `/api/v1/appointments/:id` | Archive a row; GET/list return it as absent; a recent removal can be undone |
 | POST | `/api/v1/appointments/:id/undo` | Restore `{ eventId, expectedRevision }` within 30 seconds; 409 for a conflict, 410 after expiry |
 | POST | `/api/v1/appointments/:id/ticket` | Issue/reissue a private ticket; returns its URL, local QR image and expiry |
@@ -277,7 +280,7 @@ Also from **[`json-api-builder-orchestrator`](https://github.com/keshavsoft/json
 7. **The browser kept running a stale `api.js` after the fix.** **Fix:** static files are served with `Cache-Control: no-cache` so browsers revalidate.
 8. **dom-primitive-bindings v9 does no selector matching**, and its guard accepts bindings with exactly `{ event, action }`. **Fix:** each page has one binding per event type, and `dom-primitive-controller` identifies the clicked control. This is the documented bindings → controller → engine split.
 9. **`ws-primitive-bindings` is not on npm** (`npm install` returns 404). **Fix:** it is installed from its GitHub repository over HTTPS. I checked that `npm ci` works from a clean cache with SSH disabled.
-10. **The browser blocks autoplay.** The display asks for one click (**Enable sound**) before it can play audio.
+10. **The browser blocks autoplay.** The display starts quietly without a popup. Its small **Sound** button enables announcements after a user click.
 
 ---
 
@@ -288,7 +291,7 @@ Before adding these I looked at what clinic queue systems, vendor guides and ope
 | Feature | What it does | Why (source) |
 | --- | --- | --- |
 | **Estimated wait time** | Each waiting patient gets a queue position and an estimated wait: the rest of the current consultation plus a typical consultation per person ahead. The typical consultation is the **median** of the last 10 completed ones (`calledAt` → `completedAt`), ignoring any under a minute (mis-clicks); 5 min (or `CONSULT_MINUTES`) until there are at least 3 real ones. The doctor sees it in **Est. wait** and after registering; the display shows it in "Up next". Both count down every 30 s. | HotDoc's patient survey: most waiting-room frustration comes from not knowing the wait ([HotDoc](https://practices.hotdoc.com.au/?p=8348)). Queue tools show estimated waits for this reason ([Waitwhile](https://waitwhile.com/resources/healthcare-wait-times-queue-management-system), [Qtrac](https://qtrac.com/?p=3569)). |
-| **Priority patients** | A **Priority** checkbox (senior citizen, pregnant, emergency) puts the patient ahead of everyone not marked priority. Shown with a ★ on both screens. | Commercial systems offer "prioritize" and "priority calling" ([Qmatic, per Qminder's comparison](https://www.qminder.com/blog/queue-management/best-queue-management-system-and-software/), [Entry2Exit](https://www.g2.com/products/entry2exit-queue-management-system/discuss)). |
+| **Automatic priority** | Age and condition inputs determine queue order: emergency, then seniors 60+ and pregnant female patients, then regular arrivals. The doctor console shows the reasons; the display receives only the queue rank. | Commercial systems offer priority calling; this demo implements its own explicit queue policy. |
 | **Skip / no-show** | **Skip** sends a called patient who did not come back to **Waiting**, at the back of the queue, and tags them "Skipped ×N". (A skipped priority patient goes to the back of the priority group, so still ahead of non-priority patients.) It does not add a status: the brief's Waiting / Called / Completed stay as they are; `requeuedAt` only changes the queue order. | Requeueing is a standard queue action ([Qmatic via Qminder's comparison](https://www.qminder.com/blog/queue-management/best-queue-management-system-and-software/)). |
 | **English + Hindi display** | The **EN** button (or `?lang=hi`) adds Hindi labels on the display, and after the English announcement reads it again in Hindi. The setting is remembered per screen. If the computer has no Hindi voice, the Hindi announcement is skipped and the button says so. | Indian token-display hardware sells multi-language voice calling ([IndiaMART listing](https://m.indiamart.com/proddetail/token-display-systems-multi-language-voice-calling-19747925097.html)); Qmatic offers announcements in 50+ languages ([Qmatic](https://www.qmatic.com/products/voice-announcements)). |
 
@@ -309,7 +312,7 @@ How they are built:
 - call → recall → call another → complete, each pushed over the WebSocket with the right `current` and `lastCalled`
 - read and delete
 - both interfaces are served, and `/vendor` serves only allow-listed packages (including the DM Sans font)
-- a priority patient registered later is first in the queue; a non-boolean `priority` is rejected
+- age/gender validation, emergency-first ordering, the 60-year senior boundary, pregnancy eligibility, and rejection of manually supplied priority
 - skip sends a patient to the back of the queue as Waiting with `skipCount`; a Completed appointment cannot be skipped (409)
 - wait estimates: consultations of 4, 6 and 20 minutes give a typical consultation of 6 minutes, and the queue's estimates follow from it; sub-minute consultations or fewer than 3 fall back to the default
 
