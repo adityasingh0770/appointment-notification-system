@@ -19,5 +19,3 @@ services:
         value: "22"
       - key: APPOINTMENTS_FILE
         value: /tmp/clinic-data/appointments.json
-      - key: STAFF_PIN
-        generateValue: true

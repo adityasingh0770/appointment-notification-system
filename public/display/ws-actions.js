@@ -4,12 +4,10 @@ import { render, flashNowCalling } from "./render.js";
 import { announce, cancelAnnouncement, isSoundEnabled } from "./notify.js";
 import { createCallTracker } from "./call-tracker.js";
 import { callKey } from "../js/shared/call-key.js";
-import { showPairingMessage } from "./access.js";
 
 const trackCall = createCallTracker();
 let currentSocket = null;
 let latestKey = null;
-export const connectionState = { expired: false };
 export function reportScreenStatus() {
     if (currentSocket?.readyState === WebSocket.OPEN) {
         currentSocket.send(JSON.stringify({ type: "displayStatus", soundEnabled: isSoundEnabled() }));
@@ -40,13 +38,9 @@ export const actions = {
         }));
     },
 
-    onClose: event => {
+    onClose: () => {
         cancelAnnouncement();
         setConnectionStatus(false);
-        if (event.code === 1008) {
-            connectionState.expired = true;
-            showPairingMessage("This screen's access expired. Create a fresh pairing link in the doctor console.");
-        }
     },
     onError: () => {
         cancelAnnouncement();

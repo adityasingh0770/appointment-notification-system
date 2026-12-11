@@ -10,12 +10,12 @@ import WebSocket from "ws";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const file = path.join(os.tmpdir(), `clinic-workflow-${process.pid}.json`);
 const origin = "http://localhost:3988";
-let server, cookie = "", sequence = 0;
+let server, sequence = 0;
 const sockets = new Set();
 
-async function request(method, route, body, session = cookie, extraHeaders = {}) {
+async function request(method, route, body, extraHeaders = {}) {
     const response = await fetch(origin + route, {
-        method, headers: { "Content-Type": "application/json", Cookie: session, ...extraHeaders },
+        method, headers: { "Content-Type": "application/json", ...extraHeaders },
         body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(4000)
     });
     return { status: response.status, body: await response.json(), headers: response.headers };
@@ -26,7 +26,7 @@ const update = (id, body) => request("PUT", `${appointments}/${id}`, body);
 
 async function start() {
     server = spawn(process.execPath, ["app.js"], {
-        cwd: root, env: { ...process.env, PORT: "3988", APPOINTMENTS_FILE: file, STAFF_PIN: "workflow-test-pin" },
+        cwd: root, env: { ...process.env, PORT: "3988", APPOINTMENTS_FILE: file },
         stdio: ["ignore", "pipe", "pipe"]
     });
     let output = "";
@@ -50,10 +50,10 @@ async function stop() {
     }
 }
 
-function openSocket(role, session = cookie, params = {}) {
+function openSocket(role, params = {}, headers = {}) {
     return new Promise((resolve, reject) => {
         const query = new URLSearchParams({ role, ...params });
-        const ws = new WebSocket(`${origin.replace("http", "ws")}/ws?${query}`, { headers: { Cookie: session } });
+        const ws = new WebSocket(`${origin.replace("http", "ws")}/ws?${query}`, { headers });
         sockets.add(ws);
         const messages = [], waiters = [];
         ws.on("error", reject);
@@ -84,51 +84,38 @@ function openSocket(role, session = cookie, params = {}) {
 before(async () => {
     fs.writeFileSync(file, "[]\n");
     await start();
-    const login = await request("POST", "/api/access/login", { pin: "workflow-test-pin" }, "");
-    assert.equal(login.status, 200);
-    cookie = login.headers.get("set-cookie").split(";")[0];
 });
 after(async () => {
     await stop();
     fs.rmSync(file, { force: true });
-    fs.rmSync(file + ".access.json", { force: true });
 });
 
-test("staff records and full-state sockets require staff access", async () => {
-    const health = await request("GET", "/healthz", undefined, "");
+test("doctor records and live screens open directly without a PIN or cookies", async () => {
+    const health = await request("GET", "/healthz");
     assert.equal(health.status, 200);
     assert.deepEqual(health.body, { status: "ok" });
-    assert.equal((await request("GET", appointments, undefined, "")).status, 401);
-    assert.equal((await request("GET", "/api/v1/activity", undefined, "")).status, 401);
-    assert.equal((await request("POST", appointments, { patientName: "No Access", mobileNumber: "9000000000" }, "")).status, 401);
-    await assert.rejects(openSocket("staff", ""), /401|403/);
-    await assert.rejects(openSocket("display", ""), /401|403/);
-    assert.equal((await request("POST", "/api/access/login", { pin: "wrong" }, "")).status, 401);
-    assert.equal((await request("POST", appointments, {}, cookie, { Origin: "https://elsewhere.example" })).status, 403);
-    assert.equal((await request("POST", "/api/access/login", { pin: "x".repeat(17000) }, "")).status, 413);
+    assert.equal((await request("GET", appointments)).status, 200);
+    assert.equal((await request("GET", "/api/v1/activity")).status, 200);
+    assert.equal((await create()).status, "Waiting");
+    const doctor = await openSocket("staff");
+    assert.ok(Array.isArray((await doctor.next()).appointments));
+    doctor.ws.close();
+    assert.equal((await request("POST", appointments, {}, { Origin: "https://elsewhere.example" })).status, 403);
+    assert.equal((await request("POST", appointments, { patientName: "x".repeat(17000) })).status, 413);
+    await assert.rejects(openSocket("staff", {}, { Origin: "https://elsewhere.example" }), /401|403/);
+    await assert.rejects(openSocket("unknown"), /401|403/);
 });
 
-test("one-use pairing grants read-only display access with redacted snapshots", async () => {
+test("displays connect without pairing and receive redacted snapshots", async () => {
     const patient = await create();
-    const pairing = await request("POST", "/api/access/pairing");
-    assert.equal(pairing.status, 200);
-    const token = new URL(pairing.body.url).hash.slice(1);
-    const paired = await request("POST", "/api/access/display", { token }, "");
-    assert.equal(paired.status, 200);
-    assert.match(paired.headers.get("set-cookie"), /HttpOnly/i);
-    assert.match(paired.headers.get("set-cookie"), /SameSite=Strict/i);
-    const displayCookie = paired.headers.get("set-cookie").split(";")[0];
-    assert.equal((await request("POST", "/api/access/display", { token }, "")).status, 401);
-    assert.equal((await request("GET", appointments, undefined, displayCookie)).status, 401);
-    await assert.rejects(openSocket("staff", displayCookie), /401|403/);
-    const display = await openSocket("display", displayCookie, { screen: "Reception" });
+    const display = await openSocket("display", { screen: "Reception" });
     const state = await display.next();
     assert.ok(state.appointments.some(a => a.id === patient.id));
     assert.ok(state.appointments.every(a => !Object.hasOwn(a, "mobileNumber") && !Object.hasOwn(a, "ticket") && !Object.hasOwn(a, "history")));
     assert.equal(state.activity, undefined);
     const closed = new Promise(resolve => display.ws.once("close", resolve));
     display.ws.close(); await closed;
-    assert.equal(fs.readFileSync(file + ".access.json", "utf8").includes(token), false);
+    assert.equal(fs.existsSync(file + ".access.json"), false);
 });
 
 test("QR tickets save only token hashes and reveal only that patient's queue status", async () => {
@@ -144,13 +131,13 @@ test("QR tickets save only token hashes and reveal only that patient's queue sta
     assert.equal(storedText.includes(token), false);
     assert.match(JSON.parse(storedText).find(a => a.id === patient.id).ticket.hash, /^[a-f0-9]{64}$/);
     const headers = { Authorization: `Bearer ${token}` };
-    const status = await request("GET", "/api/ticket/status", undefined, "", headers);
+    const status = await request("GET", "/api/ticket/status", undefined, headers);
     assert.equal(status.status, 200);
     assert.equal(status.body.appointmentNo, patient.appointmentNo);
     for (const key of ["patientName", "mobileNumber", "appointments", "history", "queue", "id", "ticket"]) assert.equal(status.body[key], undefined);
     assert.equal(status.headers.get("cache-control"), "no-store");
-    assert.equal((await request("GET", "/api/ticket/status", undefined, "")).status, 404);
-    const patientSocket = await openSocket("ticket", "");
+    assert.equal((await request("GET", "/api/ticket/status")).status, 404);
+    const patientSocket = await openSocket("ticket");
     patientSocket.send({ type: "subscribeTicket", token });
     assert.equal((await patientSocket.next("ticket")).appointmentNo, patient.appointmentNo);
     await update(patient.id, { status: "Called" });
@@ -160,11 +147,11 @@ test("QR tickets save only token hashes and reveal only that patient's queue sta
     assert.equal((await request("GET", `${appointments}/${patient.id}`)).body.ticket, undefined);
     await request("POST", `${appointments}/${patient.id}/ticket`);
     assert.equal((await patientSocket.next("ticket", s => !s.valid)).valid, false);
-    assert.equal((await request("GET", "/api/ticket/status", undefined, "", headers)).status, 404);
+    assert.equal((await request("GET", "/api/ticket/status", undefined, headers)).status, 404);
 });
 
 test("unauthenticated ticket sockets never receive the clinic's full state", async () => {
-    const socket = await openSocket("ticket", "");
+    const socket = await openSocket("ticket");
     socket.send({ type: "sync" });
     socket.send({ type: "subscribeTicket", token: "invalid" });
     assert.equal((await socket.next("ticket")).valid, false);
@@ -225,7 +212,7 @@ test("undoing removal restores an open patient ticket without reloading", async 
     const patient = await create();
     const issued = await request("POST", `${appointments}/${patient.id}/ticket`);
     const token = new URL(issued.body.url).hash.slice(1);
-    const socket = await openSocket("ticket", "");
+    const socket = await openSocket("ticket");
     socket.send({ type: "subscribeTicket", token });
     await socket.next("ticket");
     await request("DELETE", `${appointments}/${patient.id}`);
@@ -241,8 +228,8 @@ test("undoing removal restores an open patient ticket without reloading", async 
 test("two displays acknowledge independently, with stale receipts ignored after recall", async () => {
     const doctor = await openSocket("staff");
     await doctor.next();
-    const first = await openSocket("display", cookie, { screen: "Lobby" });
-    const second = await openSocket("display", cookie, { screen: "Hall B" });
+    const first = await openSocket("display", { screen: "Lobby" });
+    const second = await openSocket("display", { screen: "Hall B" });
     await first.next(); await second.next();
     const patient = await create();
     const called = (await update(patient.id, { status: "Called" })).body;
@@ -273,13 +260,13 @@ test("two displays acknowledge independently, with stale receipts ignored after 
     second.ws.close(); doctor.ws.close();
 });
 
-test("tickets, sessions and action history survive a server restart", async () => {
+test("tickets and action history survive a server restart without sign-in", async () => {
     const patient = await create();
     const issued = await request("POST", `${appointments}/${patient.id}/ticket`);
     const token = new URL(issued.body.url).hash.slice(1);
     await stop(); await start();
     assert.equal((await request("GET", `${appointments}/${patient.id}`)).status, 200);
-    const status = await request("GET", "/api/ticket/status", undefined, "", { Authorization: `Bearer ${token}` });
+    const status = await request("GET", "/api/ticket/status", undefined, { Authorization: `Bearer ${token}` });
     assert.equal(status.status, 200);
     assert.equal(status.body.appointmentNo, patient.appointmentNo);
     assert.ok((await request("GET", "/api/v1/activity")).body.some(e => e.appointmentId === patient.id && e.action === "register"));

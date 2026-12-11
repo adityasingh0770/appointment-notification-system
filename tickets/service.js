@@ -1,5 +1,5 @@
 import QRCode from "qrcode";
-import { hashToken, newToken } from "../security/access.js";
+import { hashToken, newToken } from "../security/tokens.js";
 import { activeRows } from "../storage/appointments.js";
 import { UNDO_WINDOW_MS } from "../api/v1/appointments/history.js";
 import { publicBaseUrl } from "../config/public-url.js";
