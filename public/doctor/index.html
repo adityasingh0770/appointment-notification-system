@@ -24,8 +24,8 @@
       <div class="brand">
         <span class="brand-mark">+</span>
         <div>
-          <h1>Doctor Console</h1>
-          <p>Register patients and call appointments</p>
+          <h1>Clinic queue</h1>
+          <p>Register patients. Call the next person.</p>
         </div>
       </div>
       <div class="topbar-right">
@@ -35,7 +35,7 @@
     </header>
 
     <main class="doctor-grid">
-      <section class="card">
+      <section class="card registration-card">
         <h2>Register patient</h2>
         <form id="registerForm" novalidate>
           <label for="patientName">Patient name</label>
@@ -46,13 +46,33 @@
           <input id="mobileNumber" name="mobileNumber" type="tel" inputmode="numeric" maxlength="10"
                  autocomplete="off" placeholder="10-digit mobile" required>
 
-          <label class="check">
-            <input id="priority" name="priority" type="checkbox">
-            <span class="check-box" aria-hidden="true"></span>
-            <span><strong>Priority</strong> <span class="muted">· senior citizen, pregnant or emergency — called first</span></span>
-          </label>
+          <div class="form-row">
+            <div>
+              <label for="age">Age (years)</label>
+              <input id="age" name="age" type="number" inputmode="numeric" min="0" max="120" step="1" placeholder="e.g. 65" required>
+            </div>
+            <div>
+              <label for="gender">Gender</label>
+              <select id="gender" name="gender" required>
+                <option value="">Select</option>
+                <option>Female</option><option>Male</option><option>Other</option><option>Prefer not to say</option>
+              </select>
+            </div>
+          </div>
 
-          <button type="submit" class="btn btn-primary btn-block">Register &amp; get appointment no.</button>
+          <label class="check condition-check">
+            <input id="emergency" name="emergency" type="checkbox">
+            <span class="check-box" aria-hidden="true"></span>
+            <span>Emergency <small>Move to the front of the waiting queue</small></span>
+          </label>
+          <label id="pregnancyField" class="check condition-check" hidden>
+            <input id="pregnant" name="pregnant" type="checkbox" disabled>
+            <span class="check-box" aria-hidden="true"></span>
+            <span>Pregnant <small>Give this patient priority</small></span>
+          </label>
+          <p id="priorityHint" class="priority-hint" role="status">Regular queue · arrival order</p>
+
+          <button type="submit" class="btn btn-primary btn-block">Register patient</button>
           <p id="formMessage" class="form-message" role="status" aria-live="polite"></p>
         </form>
       </section>
@@ -80,7 +100,7 @@
 
       <section class="card table-card">
         <div class="table-header">
-          <h2>Registered appointments</h2>
+          <h2>Appointments</h2>
           <label class="filter">
             Show
             <select id="statusFilter">
@@ -97,32 +117,33 @@
               <tr>
                 <th>No.</th>
                 <th>Patient</th>
-                <th>Mobile</th>
                 <th>Status</th>
-                <th>Registered</th>
-                <th>Called</th>
-                <th>Est. wait</th>
+                <th>Wait</th>
                 <th class="actions-col">Actions</th>
               </tr>
             </thead>
             <tbody id="appointmentRows">
-              <tr><td colspan="8" class="muted center">Loading…</td></tr>
+              <tr><td colspan="5" class="muted center">Loading…</td></tr>
             </tbody>
           </table>
         </div>
       </section>
       <div class="operations-grid">
-        <section class="card operations-card">
-          <div class="table-header"><h2>Display confirmations</h2><span class="muted">Live</span></div>
+        <details class="card operations-card">
+          <summary>Display connections</summary>
+          <div class="details-body">
           <p id="deliverySummary" class="delivery-summary" role="status">Waiting for display connections</p>
           <ul id="displayConnections" class="operations-list"></ul>
           <p class="muted small-note">Displays report after rendering. Confirmation does not verify the physical screen or speaker.</p>
-        </section>
-        <section class="card operations-card">
-          <h2>Action history</h2>
+          </div>
+        </details>
+        <details class="card operations-card">
+          <summary>Activity &amp; undo</summary>
+          <div class="details-body">
           <p class="muted small-note">Undo a recent change within 30 seconds. Another change to that appointment protects it from an older undo.</p>
           <ol id="activityFeed" class="operations-list"></ol>
-        </section>
+          </div>
+        </details>
       </div>
     </main>
 

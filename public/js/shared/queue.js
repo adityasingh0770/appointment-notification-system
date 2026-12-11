@@ -1,6 +1,7 @@
 // Queue order and wait-time estimates, shared by the server (realtime/snapshot.js)
 // and both screens, so everyone agrees on who is next and how long the wait is.
 // Pure functions: no DOM, no Node APIs.
+import { priorityLevel } from "./patient-priority.js";
 
 export const DEFAULT_CONSULT_MINUTES = 5;
 const SAMPLE_SIZE = 10;          // last N completed consultations
@@ -33,8 +34,8 @@ export function consultMinutes(appointments, fallback = DEFAULT_CONSULT_MINUTES)
 
 /**
  * Waiting patients in calling order:
- *  1. priority patients (senior citizen / pregnant / emergency) first,
- *  2. then by the time they joined the queue: registration time, or the time
+ *  1. emergencies, then seniors/pregnant patients, then regular arrivals,
+ *  2. within each group, by registration time, or the time
  *     they were skipped. So a skipped patient goes to the back of their group:
  *     behind everyone already waiting, except that priority patients stay ahead
  *     of non-priority ones.
@@ -45,7 +46,7 @@ export function orderWaiting(appointments) {
     return appointments
         .filter(a => a.status === "Waiting")
         .sort((a, b) =>
-            (Boolean(b.priority) - Boolean(a.priority)) ||
+            (priorityLevel(b) - priorityLevel(a)) ||
             queuedAt(a).localeCompare(queuedAt(b)) ||
             a.appointmentNo - b.appointmentNo);
 }

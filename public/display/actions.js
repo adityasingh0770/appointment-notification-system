@@ -1,4 +1,4 @@
-// Click behaviour for the display screen (sound overlay and sound toggle).
+// Click behaviour for the display screen's small sound and language controls.
 import controlInstructions from "../js/shared/control-instructions.json" with { type: "json" };
 import { control } from "dom-primitive-controller";
 import { enableSound, disableSound, isSoundEnabled, isHindiOn, setHindi, hasHindiVoice } from "./notify.js";
@@ -8,8 +8,10 @@ import { reportScreenStatus } from "./ws-actions.js";
 function updateSoundToggle() {
     const toggle = document.getElementById("soundToggle");
     const on = isSoundEnabled();
-    toggle.textContent = on ? "🔊 Sound on" : "🔇 Sound off";
+    toggle.textContent = on ? "🔊 Sound on" : "🔇 Sound";
     toggle.setAttribute("aria-pressed", String(on));
+    toggle.setAttribute("aria-label", on ? "Mute sound announcements" : "Enable sound announcements");
+    toggle.title = on ? "Mute announcements" : "Tap to enable announcements";
 }
 
 /** English only, or English + Hindi (labels on screen and announcements). Remembered per screen. */
@@ -26,13 +28,7 @@ export function applyLanguage(hindiOn) {
     rerender();
 }
 
-function hideOverlay() {
-    document.getElementById("soundOverlay").hidden = true;
-}
-
 const clickHandlers = {
-    enableSound: () => { enableSound(); hideOverlay(); },
-    dismissOverlay: () => hideOverlay(),
     toggleSound: () => (isSoundEnabled() ? disableSound() : enableSound()),
     toggleLang: () => applyLanguage(!isHindiOn())
 };

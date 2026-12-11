@@ -19,7 +19,7 @@ let server;
 const json = (method, url, body) => fetch(url, {
     method,
     headers: { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body)
+    body: body === undefined ? undefined : JSON.stringify(method === "POST" && url === BASE ? { age: 30, gender: "Male", ...body } : body)
 }).then(async res => ({ status: res.status, body: await res.json() }));
 
 /** Opens a socket and resolves with a helper that waits for the next "state" message. */
@@ -141,7 +141,7 @@ test("priority patients are queued ahead of earlier registrations", async () => 
     assert.equal((await json("POST", BASE, { patientName: "Bad Flag", mobileNumber: "9000000001", priority: "yes" })).status, 400);
 
     const normal = (await json("POST", BASE, { patientName: "Normal Patient", mobileNumber: "9000000002" })).body;
-    const urgent = (await json("POST", BASE, { patientName: "Senior Citizen", mobileNumber: "9000000003", priority: true })).body;
+    const urgent = (await json("POST", BASE, { patientName: "Senior Citizen", mobileNumber: "9000000003", age: 60 })).body;
     assert.equal(normal.priority, false);
     assert.equal(urgent.priority, true);
 
@@ -149,6 +149,36 @@ test("priority patients are queued ahead of earlier registrations", async () => 
     assert.equal(queue[0].id, urgent.id, "priority patient is first");
     assert.equal(queue[0].position, 1);
     assert.ok(queue.findIndex(q => q.id === urgent.id) < queue.findIndex(q => q.id === normal.id));
+});
+
+test("validates age, gender, emergency and pregnancy and calculates priority on the server", async () => {
+    const valid = { patientName: "Demo Patient", mobileNumber: "9000000000", age: 30, gender: "Female" };
+    for (const invalid of [{ age: undefined }, { age: null }, { age: -1 }, { age: 121 }, { age: 60.5 }, { age: "60" },
+        { gender: undefined }, { gender: "invalid" }, { emergency: "yes" }, { pregnant: 1 },
+        { gender: "Male", pregnant: true }, { priority: true }, { priorityRank: 2 }]) {
+        assert.equal((await json("POST", BASE, { ...valid, ...invalid })).status, 400, JSON.stringify(invalid));
+    }
+    const regular = (await json("POST", BASE, { ...valid, age: 59 })).body;
+    const senior = (await json("POST", BASE, { ...valid, age: 60 })).body;
+    const pregnant = (await json("POST", BASE, { ...valid, pregnant: true })).body;
+    const emergency = (await json("POST", BASE, { ...valid, emergency: true })).body;
+    assert.equal(regular.priority, false);
+    assert.equal(senior.priority, true);
+    assert.equal(pregnant.priority, true);
+    assert.equal(emergency.priorityRank, 2);
+    const { queue } = await snapshot();
+    assert.equal(queue[0].id, emergency.id);
+    assert.ok(queue.findIndex(a => a.id === senior.id) < queue.findIndex(a => a.id === regular.id));
+    assert.ok(queue.findIndex(a => a.id === pregnant.id) < queue.findIndex(a => a.id === regular.id));
+    const older = await json("PUT", `${BASE}/${regular.id}`, { age: 65 });
+    assert.equal(older.body.priority, true);
+    const younger = await json("PUT", `${BASE}/${regular.id}`, { age: 20 });
+    assert.equal(younger.body.priority, false);
+    assert.equal((await json("PUT", `${BASE}/${regular.id}`, { priority: true })).status, 400);
+    const changedGender = await json("PUT", `${BASE}/${pregnant.id}`, { gender: "Male" });
+    assert.equal(changedGender.body.pregnant, false);
+    assert.equal(changedGender.body.priority, false);
+    assert.equal((await json("PUT", `${BASE}/${pregnant.id}`, { pregnant: true })).status, 400);
 });
 
 test("skip sends a no-show to the back of the queue", async () => {

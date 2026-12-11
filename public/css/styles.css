@@ -341,21 +341,6 @@ body.display {
 .updates-list time { color: #8796bb; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
 .queue-list li.enter, .updates-list li.enter { animation: slide-in 0.55s var(--ease-out) both; }
 
-.sound-overlay {
-  position: fixed; inset: 0; background: rgba(4, 8, 22, 0.7); backdrop-filter: blur(6px);
-  display: grid; place-items: center; padding: 20px; animation: fade 0.4s ease both;
-}
-.sound-overlay[hidden] { display: none; }
-.sound-dialog {
-  background: linear-gradient(160deg, #18306f, #1d1a5a); border-radius: 24px; padding: 36px;
-  max-width: 470px; text-align: center; border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 40px 100px -30px rgba(0,0,0,0.7);
-  animation: dialog-in 0.55s var(--ease-spring) 0.1s both;
-}
-.sound-dialog .sound-icon { font-size: 2.4rem; display: inline-block; animation: wiggle 2.4s ease-in-out infinite; }
-.sound-dialog h2 { font-size: 1.4rem; margin-top: 8px; }
-.sound-dialog p { color: #c7d2f0; line-height: 1.55; }
-.sound-dialog .btn-link { display: block; margin: 14px auto 0; }
 
 /* ---------- keyframes ---------- */
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
@@ -502,6 +487,145 @@ body.bilingual p.hi-only { display: block; }
   .operations-grid { grid-template-columns: 1fr; }
   .topbar-right { flex-wrap: wrap; }
   .screen-row, .activity-row { gap: 8px; }
+}
+/* A quiet layout with one clear registration flow and touch-sized controls. */
+body.doctor { background: #f6f8fb; }
+.doctor .page { max-width: 1200px; padding: 24px 24px 48px; }
+.doctor .topbar { padding: 0 0 20px; border: 0; border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; }
+.brand, .brand > div, .topbar-right, .display-grid > *, .display-side { min-width: 0; }
+.brand-mark { flex: none; background: #3458e8; box-shadow: none; border-radius: 12px; }
+.brand h1, .calling-name, .queue-name, .patient-cell { overflow-wrap: anywhere; }
+.doctor .brand h1 { font-size: 1.3rem; }
+.doctor .card { padding: 24px; border-radius: 14px; box-shadow: none; }
+.doctor .card:hover { box-shadow: none; }
+.card, .topbar, .display-topbar, .side-card, .now-calling, .now-calling.is-called { animation: none; }
+.doctor-grid { grid-template-columns: minmax(300px, .9fr) minmax(0, 1.5fr); gap: 20px; }
+.registration-card { grid-row: span 2; }
+.form-row { display: grid; grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr); gap: 14px; }
+.form-row > div { min-width: 0; }
+input, select, .btn, .link-button { min-height: 44px; }
+input, select { font-size: 16px; border-width: 1px; background: #fff; border-radius: 9px; }
+.doctor .btn, .doctor .link-button { border-radius: 9px; }
+.doctor .btn-primary, .doctor .btn-call { background: #3458e8; box-shadow: none; }
+.doctor .btn-complete { background: #087e56; box-shadow: none; }
+.doctor .btn:hover, .doctor .link-button:hover, .doctor .stat:hover { transform: none; }
+.btn:focus-visible, summary:focus-visible, .link-button:focus-visible { outline: 3px solid #92a9ff; outline-offset: 3px; }
+.condition-check { padding: 12px; border: 1px solid var(--border); border-radius: 9px; gap: 12px; }
+.condition-check small { display: block; color: var(--muted); font-size: .77rem; margin-top: 3px; font-weight: 400; }
+.check-box::after { content: "✓"; }
+.priority-hint { margin: 14px 0 0; padding: 10px 12px; background: #f1f4f9; border-radius: 8px; color: #526078; font-size: .82rem; line-height: 1.5; }
+.priority-hint[data-level="1"] { background: #fff5df; color: #8b5400; }
+.priority-hint[data-level="2"] { background: #fff0ed; color: #b53425; }
+.form-message { font-size: .84rem; line-height: 1.5; min-height: 0; }
+.form-message:empty { margin: 0; }
+.stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.stat { flex-direction: column; align-items: flex-start; padding: 14px; gap: 4px; border-radius: 9px; }
+.stat::before { display: none; }
+.stat-value { font-size: 1.8rem; }
+.stat-label { font-size: .8rem; }
+.stat-note { grid-column: 1 / -1; font-size: .8rem; }
+.now-serving { min-height: 250px; }
+.now-serving::after { display: none; }
+.now-number { color: #3458e8; background: none; font-size: 3.5rem; }
+.now-name { overflow-wrap: anywhere; }
+.now-buttons { flex-wrap: wrap; }
+.empty-state .empty-icon { animation: none; flex: none; }
+.table-scroll { overflow: visible; }
+.appointments { table-layout: fixed; }
+.appointments th:first-child { width: 8%; }
+.appointments th:nth-child(2) { width: 34%; }
+.appointments th:nth-child(3) { width: 14%; }
+.appointments th:nth-child(4) { width: 16%; }
+.appointments th:last-child { width: 28%; }
+.appointments td { padding: 16px 10px; }
+.patient-cell strong { display: block; font-size: .94rem; }
+.patient-meta { display: block; color: var(--muted); font-size: .77rem; margin-top: 5px; line-height: 1.5; }
+.patient-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.patient-tags:empty { display: none; }
+.tag { margin-left: 0; white-space: normal; }
+.tag-emergency { background: #ffebe7; color: #b52f22; }
+.row-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 7px; align-items: center; }
+.actions-col { white-space: normal; }
+.actions-col .btn { margin-left: 0; }
+.row-more { position: relative; }
+.row-more > summary { min-height: 44px; display: flex; align-items: center; padding: 8px 12px; border: 1px solid var(--border); border-radius: 9px; font-size: .84rem; cursor: pointer; list-style: none; }
+.row-more > summary::after { content: "⌄"; margin-left: 8px; }
+.row-more > summary::-webkit-details-marker { display: none; }
+.row-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: 180px; padding: 8px; display: grid; gap: 6px; border: 1px solid var(--border); border-radius: 10px; background: #fff; box-shadow: 0 8px 24px #1525471a; }
+.row-menu .btn { width: 100%; text-align: left; }
+.operations-grid { gap: 20px; }
+.operations-card { align-self: start; }
+.operations-card > summary { font-weight: 600; cursor: pointer; min-height: 24px; }
+.details-body { padding-top: 16px; }
+.screen-row, .activity-row { flex-wrap: wrap; }
+.screen-result { text-align: left; justify-items: start; }
+.launcher-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.launcher .brand h1 { max-width: 660px; }
+.launcher-card:hover { transform: none; }
+.toast { max-width: calc(100vw - 28px); width: max-content; overflow-wrap: anywhere; z-index: 50; }
+body.display { background: #101a2c; animation: none; }
+.display-page { max-width: 1800px; margin: auto; padding: clamp(16px, 2.5vw, 36px); }
+.display-topbar { flex-wrap: wrap; }
+.display-topbar .topbar-right { flex-wrap: wrap; gap: 8px; }
+.display-grid { grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 20px; }
+.display-side { gap: 20px; }
+.now-calling { min-width: 0; min-height: 380px; padding: 32px 24px; border-radius: 18px; background: #18253e; box-shadow: none; }
+.now-calling::before { display: none; }
+.calling-number { font-size: clamp(5rem, 18vw, 13rem); overflow-wrap: anywhere; }
+.calling-name { font-size: clamp(1.6rem, 3.5vw, 3rem); }
+.calling-note { font-size: 1rem; line-height: 1.6; }
+.side-card { background: #18253e; border-radius: 14px; backdrop-filter: none; padding: 20px; }
+.queue-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; font-size: 1.05rem; }
+.queue-list .queue-more { display: block; text-align: center; }
+.updates-list li { grid-template-columns: auto minmax(0, 1fr) auto; overflow-wrap: anywhere; }
+.clock { font-size: 1.1rem; }
+.share-dialog { width: min(500px, calc(100vw - 24px)); padding: 22px; }
+@media (max-width: 900px) {
+  .doctor-grid { grid-template-columns: minmax(0, 1fr); }
+  .registration-card { grid-row: auto; }
+  .display-grid { grid-template-columns: minmax(0, 1fr); }
+  .display-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .now-calling { min-height: 320px; }
+}
+@media (max-width: 700px) {
+  .doctor .page { padding: 16px 14px 32px; }
+  .doctor .card { padding: 18px; }
+  .topbar { align-items: flex-start; gap: 14px; }
+  .topbar-right { flex-wrap: wrap; gap: 8px; }
+  .doctor .topbar-right { width: 100%; justify-content: space-between; }
+  .brand { gap: 10px; }
+  .brand h1 { font-size: 1.1rem; }
+  .brand p { display: block; font-size: .78rem; }
+  .table-header { flex-wrap: wrap; }
+  .appointments, .appointments tbody { display: block; }
+  .appointments thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .appointments tbody { display: grid; gap: 12px; }
+  .appointments tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+  .appointments td { padding: 0; border: 0; min-width: 0; background: none !important; }
+  .appointments .patient-cell { grid-column: 1; grid-row: 1; }
+  .appointments .appt-no { grid-column: 2; grid-row: 1; text-align: right; }
+  .appointments .status-cell { grid-column: 1; grid-row: 2; }
+  .appointments .wait-cell { grid-column: 2; grid-row: 2; text-align: right; font-size: .78rem; }
+  .appointments .actions-col { grid-column: 1 / -1; grid-row: 3; border-top: 1px solid var(--border); padding-top: 12px; }
+  .row-actions { justify-content: flex-start; }
+  .appointments tbody tr.empty-row { display: block; }
+  .appointments tr.is-current { border-color: #9daeff; background: #f8faff; }
+  .appointments tr.is-current td:first-child { box-shadow: none; }
+  .row-menu { right: auto; left: 0; }
+  .operations-grid, .launcher-grid, .display-side { grid-template-columns: minmax(0, 1fr); }
+  .display-topbar .topbar-right { width: 100%; }
+  .display-topbar .brand h1 { font-size: 1.1rem; }
+  .now-calling { min-height: 280px; padding: 28px 16px; }
+  .now-label { letter-spacing: .2em; font-size: .8rem; }
+  .calling-note { font-size: .88rem; }
+  .side-card { padding: 18px; }
+  .stat { padding: 12px 8px; }
+}
+@media (max-width: 360px) {
+  .form-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .doctor .page { padding: 12px 10px 28px; }
+  .doctor .card { padding: 16px; }
+  .brand p { font-size: .72rem; }
 }
 @media print {
   body.doctor .page > :not(#shareDialog) { display: none !important; }

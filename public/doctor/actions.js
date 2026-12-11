@@ -5,6 +5,7 @@ import { api } from "../js/shared/api.js";
 import { state, syncIfOffline, applySnapshot } from "./state.js";
 import { buildQueue, formatEta } from "../js/shared/queue.js";
 import { showShare } from "./operations.js";
+import { GENDERS, priorityReasons, priorityLevel } from "../js/shared/patient-priority.js";
 
 const NAME_MIN = 2;
 const MOBILE_PATTERN = /^[0-9]{10}$/;
@@ -30,6 +31,20 @@ function setFormMessage(text, kind) {
     const el = document.getElementById("formMessage");
     el.textContent = text;
     el.className = `form-message ${kind ?? ""}`;
+}
+
+export function refreshPriorityPreview() {
+    const form = document.getElementById("registerForm");
+    const female = form.gender.value === "Female";
+    document.getElementById("pregnancyField").hidden = !female;
+    form.pregnant.disabled = !female;
+    if (!female) form.pregnant.checked = false;
+    const patient = { age: form.age.value === "" ? null : Number(form.age.value), gender: form.gender.value,
+        emergency: form.emergency.checked, pregnant: form.pregnant.checked };
+    const reasons = priorityReasons(patient);
+    const hint = document.getElementById("priorityHint");
+    hint.textContent = reasons.length ? `${reasons.join(" · ")} · ${patient.emergency ? "first in priority order" : "priority queue"}` : "Regular queue · arrival order";
+    hint.dataset.level = String(priorityLevel(patient));
 }
 
 // Each click action receives the appointment id from the button's data-id.
@@ -76,7 +91,8 @@ export const actions = {
         const form = event.target;
         const patientName = form.patientName.value.trim();
         const mobileNumber = form.mobileNumber.value.trim();
-        const priority = form.priority.checked;
+        const age = form.age.value === "" ? null : Number(form.age.value);
+        const gender = form.gender.value;
 
         if (patientName.length < NAME_MIN) {
             shake(form.patientName);
@@ -86,11 +102,20 @@ export const actions = {
             shake(form.mobileNumber);
             return setFormMessage("Mobile number must be 10 digits.", "error");
         }
+        if (!Number.isInteger(age) || age < 0 || age > 120) {
+            shake(form.age);
+            return setFormMessage("Enter an age from 0 to 120 years.", "error");
+        }
+        if (!GENDERS.includes(gender)) {
+            form.gender.focus();
+            return setFormMessage("Please select a gender.", "error");
+        }
 
         const submit = form.querySelector("button[type=submit]");
         submit.disabled = true;
         try {
-            const created = await api.register(patientName, mobileNumber, priority);
+            const created = await api.register({ patientName, mobileNumber, age, gender,
+                emergency: form.emergency.checked, pregnant: gender === "Female" && form.pregnant.checked });
             await syncIfOffline();
             // The live update may arrive just before or after this response, so place the
             // new patient in the queue from what we know now.
@@ -100,6 +125,7 @@ export const actions = {
             const wait = place ? ` · queue position ${place.position}, wait ${formatEta(place.etaMinutes)}` : "";
             setFormMessage(`Registered ${created.patientName} — appointment #${created.appointmentNo}${wait}`, "success");
             form.reset();
+            refreshPriorityPreview();
             form.patientName.focus();
         } catch (error) {
             setFormMessage(error.message, "error");
@@ -133,6 +159,7 @@ export const actions = {
 
     // Status filter above the table
     onChange: (event) => {
+        if (["gender", "emergency", "pregnant", "age"].includes(event.target.id)) { refreshPriorityPreview(); return; }
         if (event.target.id !== "statusFilter") return;
         state.filter = event.target.value;
         applySnapshot(state);
@@ -141,6 +168,7 @@ export const actions = {
     // Keep the mobile field digits-only while typing
     onInput: (event) => {
         const input = event.target;
+        if (input.name === "age") { refreshPriorityPreview(); return; }
         if (input.name !== "mobileNumber") return;
         const digits = input.value.replace(/\D/g, "").slice(0, 10);
         if (digits !== input.value) input.value = digits;

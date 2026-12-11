@@ -19,8 +19,7 @@ export const api = {
     }),
     // No trailing slash: Hono routes are strict, so "/appointments/" would 404.
     list: () => request(""),
-    register: (patientName, mobileNumber, priority = false) =>
-        request("", { method: "POST", body: JSON.stringify({ patientName, mobileNumber, priority }) }),
+    register: patient => request("", { method: "POST", body: JSON.stringify(patient) }),
     setStatus: (id, status) =>
         request(`/${id}`, { method: "PUT", body: JSON.stringify({ status }) }),
     // No-show: back to Waiting, behind everyone already waiting.
