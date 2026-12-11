@@ -38,7 +38,7 @@ export default {
             : ticket.status === "Called" ? "Your number was called" : ticket.patientsAhead === 0 ? "You're next" : "You're in the queue");
         text("ticketMessage", ticket.isCurrent ? "Please proceed to the doctor." : ticket.status === "Completed"
             ? "Thank you. Your appointment is complete." : ticket.status === "Called" ? "Please check with reception."
-            : `Queue position ${ticket.position}. We'll update this page when the queue changes.`);
+            : `Queue position ${ticket.position}.`);
         text("patientsAhead", ticket.status === "Waiting" ? ticket.patientsAhead : "—");
         text("ticketWait", ticket.etaMinutes === null ? "—" : formatEta(ticket.etaMinutes));
         text("ticketServing", ticket.nowServing === null ? "—" : `#${ticket.nowServing}`);

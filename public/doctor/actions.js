@@ -3,35 +3,13 @@ import controlInstructions from "../js/shared/control-instructions.json" with { 
 import { control } from "dom-primitive-controller";
 import { api } from "../js/shared/api.js";
 import { state, syncIfOffline, applySnapshot } from "./state.js";
-import { buildQueue, formatEta } from "../js/shared/queue.js";
+import { buildQueue } from "../js/shared/queue.js";
 import { showShare } from "./operations.js";
 import { GENDERS, priorityReasons, priorityLevel } from "../js/shared/patient-priority.js";
+import { confirmAction, showNotice, showFormFeedback } from "../js/shared/feedback.js";
 
 const NAME_MIN = 2;
 const MOBILE_PATTERN = /^[0-9]{10}$/;
-
-function showToast(message) {
-    const toast = document.getElementById("toast");
-    toast.textContent = message;
-    toast.hidden = false;
-    clearTimeout(showToast.timer);
-    showToast.timer = setTimeout(() => { toast.hidden = true; }, 4000);
-}
-
-/** Briefly shakes an invalid field and focuses it. */
-function shake(input) {
-    input.classList.remove("shake");
-    void input.offsetWidth; // restart the animation
-    input.classList.add("shake");
-    input.addEventListener("animationend", () => input.classList.remove("shake"), { once: true });
-    input.focus();
-}
-
-function setFormMessage(text, kind) {
-    const el = document.getElementById("formMessage");
-    el.textContent = text;
-    el.className = `form-message ${kind ?? ""}`;
-}
 
 export function refreshPriorityPreview() {
     const form = document.getElementById("registerForm");
@@ -43,17 +21,19 @@ export function refreshPriorityPreview() {
         emergency: form.emergency.checked, pregnant: form.pregnant.checked };
     const reasons = priorityReasons(patient);
     const hint = document.getElementById("priorityHint");
-    hint.textContent = reasons.length ? `${reasons.join(" · ")} · ${patient.emergency ? "first in priority order" : "priority queue"}` : "Regular queue · arrival order";
+    hint.hidden = !reasons.length;
+    hint.textContent = reasons.length ? `${reasons.join(" · ")} · Priority` : "";
     hint.dataset.level = String(priorityLevel(patient));
 }
 
 // Each click action receives the appointment id from the button's data-id.
 const clickHandlers = {
-    ticket: async id => {
+    ticket: async (id, button) => {
         const item = state.appointments.find(a => String(a.id) === String(id));
-        if (item?.ticketActive && !confirm("Replace this patient's ticket? The previous link will stop working.")) return;
+        if (item?.ticketActive && !await confirmAction({ title: "Replace this ticket?", message: "The previous QR link will stop working.",
+            confirmLabel: "Replace ticket", cancelLabel: "Keep ticket", returnFocus: button })) return null;
         const ticket = await api.ticket(id);
-        showShare(ticket, `Private ticket #${ticket.appointmentNo}`, "Scan to follow this appointment. Keep this link private. For phones, use the clinic's network address when opening the doctor console.");
+        showShare(ticket, `Ticket #${ticket.appointmentNo}`, "Scan to follow your place in the queue.");
     },
     undo: (id, button) => api.undo(id, button.dataset.event, Number(button.dataset.revision)),
     closeShare: () => document.getElementById("shareDialog").close(),
@@ -61,18 +41,19 @@ const clickHandlers = {
         const field = document.getElementById("shareUrl");
         if (navigator.clipboard?.writeText) {
             await navigator.clipboard.writeText(field.value);
-            showToast("Link copied");
-        } else { field.select(); showToast("Press Ctrl+C to copy the selected link."); }
+            showNotice("Ticket link copied.");
+        } else { field.select(); showNotice("Press Ctrl+C to copy the link.", "info"); }
     },
     printTicket: () => window.print(),
     call: id => api.setStatus(id, "Called"),
     recall: id => api.setStatus(id, "Called"),       // refreshes calledAt -> display re-announces
     complete: id => api.setStatus(id, "Completed"),
     skip: id => api.skip(id),                         // no-show: back of the queue
-    delete: id => {
+    delete: async (id, button) => {
         const item = state.appointments.find(a => String(a.id) === String(id));
-        const label = item ? `#${item.appointmentNo} (${item.patientName})` : "this appointment";
-        if (!confirm(`Remove appointment ${label}? It can be restored from Action history for 30 seconds.`)) return null;
+        const label = item ? `appointment #${item.appointmentNo}` : "this appointment";
+        if (!await confirmAction({ title: `Remove ${label}?`, message: `${item?.patientName || "This patient"} will leave the queue. You can undo this for 30 seconds.`,
+            confirmLabel: "Remove appointment", cancelLabel: "Keep appointment", danger: true, returnFocus: button })) return null;
         return api.remove(id);
     },
     // The queue (shared/queue.js) puts priority patients first and skipped ones last.
@@ -93,26 +74,24 @@ export const actions = {
         const mobileNumber = form.mobileNumber.value.trim();
         const age = form.age.value === "" ? null : Number(form.age.value);
         const gender = form.gender.value;
+        showFormFeedback();
 
         if (patientName.length < NAME_MIN) {
-            shake(form.patientName);
-            return setFormMessage("Please enter the patient's name.", "error");
+            return showFormFeedback("Enter the patient's name.", "error", form.patientName);
         }
         if (!MOBILE_PATTERN.test(mobileNumber)) {
-            shake(form.mobileNumber);
-            return setFormMessage("Mobile number must be 10 digits.", "error");
+            return showFormFeedback("Enter a 10-digit mobile number.", "error", form.mobileNumber);
         }
         if (!Number.isInteger(age) || age < 0 || age > 120) {
-            shake(form.age);
-            return setFormMessage("Enter an age from 0 to 120 years.", "error");
+            return showFormFeedback("Enter an age from 0 to 120 years.", "error", form.age);
         }
         if (!GENDERS.includes(gender)) {
-            form.gender.focus();
-            return setFormMessage("Please select a gender.", "error");
+            return showFormFeedback("Select a gender.", "error", form.gender);
         }
 
         const submit = form.querySelector("button[type=submit]");
         submit.disabled = true;
+        submit.textContent = "Registering…";
         try {
             const created = await api.register({ patientName, mobileNumber, age, gender,
                 emergency: form.emergency.checked, pregnant: gender === "Female" && form.pregnant.checked });
@@ -122,15 +101,16 @@ export const actions = {
             const others = state.appointments.filter(a => a.id !== created.id);
             const place = buildQueue([...others, created], state.current, Date.now(), state.consultMinutes ?? undefined)
                 .find(q => q.id === created.id);
-            const wait = place ? ` · queue position ${place.position}, wait ${formatEta(place.etaMinutes)}` : "";
-            setFormMessage(`Registered ${created.patientName} — appointment #${created.appointmentNo}${wait}`, "success");
+            const position = place ? place.position === 1 ? " Next in line." : ` Position ${place.position} in the queue.` : "";
+            showFormFeedback(`Appointment #${created.appointmentNo} registered.${position}`, "success");
             form.reset();
             refreshPriorityPreview();
             form.patientName.focus();
         } catch (error) {
-            setFormMessage(error.message, "error");
+            showFormFeedback(error.message, "error");
         } finally {
             submit.disabled = false;
+            submit.textContent = "Register patient";
         }
     },
 
@@ -145,13 +125,21 @@ export const actions = {
 
         button.disabled = true;
         try {
-            const pending = handler(id, button);
-            if (pending) {
-                await pending;
+            const item = state.appointments.find(a => String(a.id) === String(id));
+            const result = await handler(id, button);
+            if (result != null) {
                 await syncIfOffline();
+                const number = result.appointmentNo ?? item?.appointmentNo;
+                const messages = {
+                    call: `Calling appointment #${number}.`, recall: `Calling appointment #${number} again.`,
+                    callNext: `Calling appointment #${number}.`, complete: `Appointment #${number} completed.`,
+                    skip: `Appointment #${number} moved to the back of its queue.`,
+                    delete: `Appointment #${number} removed.`, undo: "Change undone."
+                };
+                if (messages[action]) showNotice(messages[action]);
             }
         } catch (error) {
-            showToast(error.message);
+            showNotice(error.message, "error");
         } finally {
             button.disabled = false;
         }
@@ -168,6 +156,7 @@ export const actions = {
     // Keep the mobile field digits-only while typing
     onInput: (event) => {
         const input = event.target;
+        if (input.getAttribute("aria-invalid") === "true" || document.getElementById("formStatus").childElementCount) showFormFeedback();
         if (input.name === "age") { refreshPriorityPreview(); return; }
         if (input.name !== "mobileNumber") return;
         const digits = input.value.replace(/\D/g, "").slice(0, 10);
