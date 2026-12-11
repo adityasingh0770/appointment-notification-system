@@ -18,7 +18,12 @@
   <script type="module" src="./main.js"></script>
 </head>
 <body class="display">
-  <div id="displayApp" class="display-page">
+  <section id="pairingOverlay" class="access-card" hidden>
+    <span class="brand-mark">+</span><h1>Pair this display</h1>
+    <p id="pairingMessage" role="status"></p>
+    <p class="muted">The doctor console can create a read-only pairing link for this screen.</p>
+  </section>
+  <div id="displayApp" class="display-page" hidden>
     <header class="display-topbar">
       <div class="brand">
         <span class="brand-mark">+</span>

@@ -4,18 +4,19 @@
 // on every connect, so screens recover by themselves after a refresh or outage.
 import { bindWs } from "ws-primitive-bindings";
 
-export function connectLive(bindings, actions) {
+export function connectLive(bindings, actions, { role = "staff", params = () => ({}), shouldReconnect = () => true } = {}) {
     const protocol = location.protocol === "https:" ? "wss:" : "ws:";
-    const url = `${protocol}//${location.host}/ws`;
     let socket = null;
     let attempt = 0;
 
     const open = () => {
-        socket = new WebSocket(url);
+        const query = new URLSearchParams({ role, ...params() });
+        socket = new WebSocket(`${protocol}//${location.host}/ws?${query}`);
         bindWs(socket, bindings, actions);
 
         socket.addEventListener("open", () => { attempt = 0; });
         socket.addEventListener("close", () => {
+            if (!shouldReconnect()) return;
             const delay = Math.min(1000 * 2 ** attempt, 10000);
             attempt += 1;
             setTimeout(open, delay);
@@ -25,7 +26,10 @@ export function connectLive(bindings, actions) {
     open();
 
     return {
-        isOpen: () => socket?.readyState === WebSocket.OPEN
+        isOpen: () => socket?.readyState === WebSocket.OPEN,
+        send: payload => {
+            if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload));
+        }
     };
 }
 

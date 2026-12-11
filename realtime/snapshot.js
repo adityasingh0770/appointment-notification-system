@@ -1,5 +1,6 @@
-import {readFile} from "node:fs/promises";
-import {dataUrl, STATUS} from "../api/v1/appointments/rules.js";
+import {STATUS} from "../api/v1/appointments/rules.js";
+import {readRows, activeRows, publicAppointment} from "../storage/appointments.js";
+import {activityFeed} from "../api/v1/appointments/history.js";
 // Same module the browsers use, so the server and the screens agree on queue order.
 import {buildQueue, consultMinutes, DEFAULT_CONSULT_MINUTES} from "../public/js/shared/queue.js";
 
@@ -29,8 +30,9 @@ export function findLastCalled(appointments) {
  * { type: "state", appointments, current, lastCalled, queue, consultMinutes }.
  * queue = waiting patients in calling order, with position and estimated wait.
  */
-export async function buildSnapshot(cause = "sync") {
-    const appointments = JSON.parse(await readFile(dataUrl, "utf8"))
+export async function buildSnapshot(cause = "sync", rows) {
+    rows ??= await readRows();
+    const appointments = activeRows(rows).map(row => publicAppointment(row))
         .sort((a, b) => a.appointmentNo - b.appointmentNo);
     const current = findCurrent(appointments);
     const minutes = consultMinutes(appointments, fallbackMinutes);
@@ -42,7 +44,15 @@ export async function buildSnapshot(cause = "sync") {
         current,
         lastCalled: findLastCalled(appointments),
         queue: buildQueue(appointments, current, Date.now(), minutes),
+        activity: activityFeed(rows),
         consultMinutes: minutes,
         serverTime: new Date().toISOString()
     };
+}
+
+export function displaySnapshot(state) {
+    const { activity, delivery, ...publicState } = state;
+    const clean = row => row ? publicAppointment(row, { display: true }) : null;
+    return { ...publicState, appointments: state.appointments.map(clean),
+        current: clean(state.current), lastCalled: clean(state.lastCalled) };
 }

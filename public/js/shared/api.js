@@ -12,6 +12,11 @@ async function request(path, options = {}) {
 }
 
 export const api = {
+    snapshot: () => fetch("/api/v1/state").then(async r => { const body = await r.json(); if (!r.ok) throw new Error(body.error); return body; }),
+    ticket: id => request(`/${id}/ticket`, { method: "POST" }),
+    undo: (id, eventId, expectedRevision) => request(`/${id}/undo`, {
+        method: "POST", body: JSON.stringify({ eventId, expectedRevision })
+    }),
     // No trailing slash: Hono routes are strict, so "/appointments/" would 404.
     list: () => request(""),
     register: (patientName, mobileNumber, priority = false) =>

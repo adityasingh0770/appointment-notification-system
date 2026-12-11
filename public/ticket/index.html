@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer"><title>My appointment ticket</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script type="importmap">{"imports":{
+    "dom-primitive-bindings":"/vendor/dom-primitive-bindings/src/index.js",
+    "dom-primitive-controller":"/vendor/dom-primitive-controller/src/index.js",
+    "dom-primitive-engine":"/vendor/dom-primitive-engine/src/index.js",
+    "ws-primitive-bindings":"/vendor/ws-primitive-bindings/src/index.js"
+  }}</script>
+  <script type="module" src="./main.js"></script>
+</head>
+<body class="ticket-page">
+  <main id="ticketApp" class="ticket-shell">
+    <header class="topbar"><div class="brand"><span class="brand-mark">+</span><h1>Your appointment</h1></div>
+      <span id="connectionStatus" class="pill offline">Connecting…</span></header>
+    <section id="ticketHero" class="card ticket-hero" aria-live="polite">
+      <p class="ticket-eyebrow">YOUR NUMBER</p><div id="ticketNumber" class="ticket-number">—</div>
+      <h2 id="ticketStatus">Loading your ticket</h2><p id="ticketMessage">Your live queue position will appear here.</p>
+    </section>
+    <section id="ticketDetails" class="card ticket-metrics" hidden>
+      <div><strong id="patientsAhead">—</strong><span>Patients ahead</span></div>
+      <div><strong id="ticketWait">—</strong><span>Estimated wait</span></div>
+      <div><strong id="ticketServing">—</strong><span>Now serving</span></div>
+    </section>
+    <section class="card ticket-help">
+      <button type="button" id="ticketSound" class="btn btn-primary ks-control" data-action="toggleSound">Enable sound</button>
+      <p class="muted">Keep this page open to hear your turn. Wait times are estimates and can change.</p>
+      <p id="ticketUpdated" class="muted" role="status"></p>
+      <p class="muted small-note">Keep this link private. It gives access to this ticket for up to 24 hours.</p>
+    </section>
+  </main>
+</body>
+</html>

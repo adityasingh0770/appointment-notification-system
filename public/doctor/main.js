@@ -8,12 +8,17 @@ import { bindEvents } from "dom-primitive-bindings";
 import { connectLive } from "../js/shared/live-connection.js";
 import { state, refreshQueue } from "./state.js";
 import { render } from "./render.js";
+import { requireStaff } from "../js/shared/staff-login.js";
+import { refreshUndoButtons } from "./operations.js";
 
 // One delegated listener per event type on #doctorApp handles every form, button and select.
-bindEvents("doctorApp", bindings, actions);
+if (await requireStaff()) {
+    bindEvents("doctorApp", bindings, actions);
 
-// Live state from the server; it arrives as { type: "state", ... } messages.
-state.live = connectLive(wsBindings, wsActions);
+    // Live state from the server; it arrives as { type: "state", ... } messages.
+    state.live = connectLive(wsBindings, wsActions, { shouldReconnect: () => !state.sessionExpired });
 
-// Wait estimates count down as time passes, even when nothing changes.
-setInterval(() => { refreshQueue(); render(state); }, 30000);
+    // Wait estimates count down as time passes, even when nothing changes.
+    setInterval(() => { refreshQueue(); render(state); }, 30000);
+    setInterval(refreshUndoButtons, 1000);
+}

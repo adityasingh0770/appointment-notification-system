@@ -4,6 +4,7 @@ import { control } from "dom-primitive-controller";
 import { api } from "../js/shared/api.js";
 import { state, syncIfOffline, applySnapshot } from "./state.js";
 import { buildQueue, formatEta } from "../js/shared/queue.js";
+import { showShare } from "./operations.js";
 
 const NAME_MIN = 2;
 const MOBILE_PATTERN = /^[0-9]{10}$/;
@@ -33,6 +34,29 @@ function setFormMessage(text, kind) {
 
 // Each click action receives the appointment id from the button's data-id.
 const clickHandlers = {
+    ticket: async id => {
+        const item = state.appointments.find(a => String(a.id) === String(id));
+        if (item?.ticketActive && !confirm("Replace this patient's ticket? The previous link will stop working.")) return;
+        const ticket = await api.ticket(id);
+        showShare(ticket, `Private ticket #${ticket.appointmentNo}`, "Scan to follow this appointment. Keep this link private. For phones, use the clinic's network address when opening the doctor console.");
+    },
+    undo: (id, button) => api.undo(id, button.dataset.event, Number(button.dataset.revision)),
+    pairDisplay: async () => {
+        const response = await fetch("/api/access/pairing", { method: "POST" });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error);
+        showShare(body, "Pair a waiting-room display", "Open this one-use link on the display within 5 minutes. It grants read-only access, without patient phone numbers.");
+    },
+    closeShare: () => document.getElementById("shareDialog").close(),
+    copyShare: async () => {
+        const field = document.getElementById("shareUrl");
+        if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(field.value);
+            showToast("Link copied");
+        } else { field.select(); showToast("Press Ctrl+C to copy the selected link."); }
+    },
+    printTicket: () => window.print(),
+    logout: async () => { await fetch("/api/access/logout", { method: "POST" }); location.reload(); },
     call: id => api.setStatus(id, "Called"),
     recall: id => api.setStatus(id, "Called"),       // refreshes calledAt -> display re-announces
     complete: id => api.setStatus(id, "Completed"),
@@ -40,7 +64,7 @@ const clickHandlers = {
     delete: id => {
         const item = state.appointments.find(a => String(a.id) === String(id));
         const label = item ? `#${item.appointmentNo} (${item.patientName})` : "this appointment";
-        if (!confirm(`Delete appointment ${label}? This cannot be undone.`)) return null;
+        if (!confirm(`Remove appointment ${label}? It can be restored from Action history for 30 seconds.`)) return null;
         return api.remove(id);
     },
     // The queue (shared/queue.js) puts priority patients first and skipped ones last.
@@ -102,7 +126,7 @@ export const actions = {
 
         button.disabled = true;
         try {
-            const pending = handler(id);
+            const pending = handler(id, button);
             if (pending) {
                 await pending;
                 await syncIfOffline();

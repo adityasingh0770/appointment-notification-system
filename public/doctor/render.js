@@ -5,6 +5,7 @@
 // to what actually changed (a new row, a new status, a new call, a new count).
 import { escapeHtml, formatTime } from "../js/shared/format.js";
 import { formatEta } from "../js/shared/queue.js";
+import { renderDelivery, renderActivity } from "./operations.js";
 
 let firstRender = true;
 const lastStatusById = new Map();   // id -> status at the previous render
@@ -23,6 +24,7 @@ function rowActions(item) {
         parts.push(button("complete", item.id, "Complete", "btn-complete"));
     }
     if (item.status === "Completed") parts.push(button("call", item.id, "Call again", "btn-secondary"));
+    parts.push(button("ticket", item.id, item.ticketActive ? "Replace ticket" : "QR ticket", "btn-secondary"));
     parts.push(button("delete", item.id, "Delete", "btn-danger-ghost"));
     return parts.join("");
 }
@@ -133,6 +135,8 @@ export function render(state) {
     renderRows(state);
     renderNowServing(state);
     renderStats(state);
+    renderDelivery(state.delivery);
+    renderActivity(state.activity);
 
     lastStatusById.clear();
     for (const item of state.appointments) lastStatusById.set(item.id, item.status);

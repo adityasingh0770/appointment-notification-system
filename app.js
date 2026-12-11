@@ -3,15 +3,22 @@
 //  - absolute static paths, so the server works from any working directory
 //  - /vendor/* serves the KeshavSoft browser packages from node_modules
 //  - WebSocket server on /ws + broadcast after every appointment change
+//  - staff access, read-only display pairing and private ticket projections
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {Hono} from "hono";
 import {serve} from "@hono/node-server";
 import {serveStatic} from "@hono/node-server/serve-static";
+import {bodyLimit} from "hono/body-limit";
 import apiRoutes from "./api/routes.js";
 import {dataUrl} from "./api/v1/appointments/rules.js";
 import {attachRealtime, broadcastAfterChange} from "./realtime/socket-server.js";
+import {initializeAccess, staffOnly, staffSession, displaySession, login, logout, createPairing, pairDisplay, hashToken} from "./security/access.js";
+import {readRows} from "./storage/appointments.js";
+import {activityFeed} from "./api/v1/appointments/history.js";
+import {buildSnapshot} from "./realtime/snapshot.js";
+import {qrShare, shareUrl, ticketState} from "./tickets/service.js";
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(rootDir, "public");
@@ -35,16 +42,47 @@ if (!fs.existsSync(dataFile)) {
 }
 
 const app = new Hono();
+initializeAccess();
+
+app.use("*", async (c, next) => {
+  c.header("Referrer-Policy", "no-referrer");
+  c.header("X-Content-Type-Options", "nosniff");
+  c.header("Cache-Control", c.req.path.startsWith("/api/") ? "no-store" : "no-cache");
+  const origin = c.req.header("Origin");
+  const allowedOrigins = [new URL(c.req.url).origin];
+  if (process.env.PUBLIC_BASE_URL) allowedOrigins.push(new URL(process.env.PUBLIC_BASE_URL).origin);
+  if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method) && origin && !allowedOrigins.includes(origin)) {
+    return c.json({ error: "Cross-origin changes are not allowed." }, 403);
+  }
+  await next();
+});
+app.use("/api/*", bodyLimit({ maxSize: 16384, onError: c => c.json({ error: "Request body is too large." }, 413) }));
+
+app.get("/api/access/session", c => c.json({ authenticated: Boolean(staffSession(c)) }));
+app.get("/api/access/display-session", c => c.json({ paired: Boolean(displaySession(c)) }));
+app.post("/api/access/login", async c => login(c, await c.req.json().catch(() => null)));
+app.post("/api/access/logout", staffOnly, c => logout(c));
+app.post("/api/access/pairing", staffOnly, async c => {
+  const pairing = createPairing();
+  return c.json({ ...await qrShare(shareUrl(c, "/display/", pairing.token)), expiresAt: pairing.expiresAt });
+});
+app.post("/api/access/display", async c => {
+  const body = await c.req.json().catch(() => null);
+  if (typeof body?.token !== "string" || body.token.length > 100) return c.json({ error: "A pairing token is required." }, 400);
+  return pairDisplay(c, body.token);
+});
+app.get("/api/ticket/status", async c => {
+  const token = c.req.header("Authorization")?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];
+  const ticket = ticketState(await readRows(), hashToken(token ?? ""));
+  return c.json(ticket, ticket.valid ? 200 : 404);
+});
+app.use("/api/v1/*", staffOnly);
+app.get("/api/v1/state", async c => c.json(await buildSnapshot()));
+app.get("/api/v1/activity", async c => c.json(activityFeed(await readRows())));
 
 // In Hono "/appointments/*" also matches "/appointments" itself, so one line covers POST / PUT / DELETE.
 app.use("/api/v1/appointments/*", broadcastAfterChange);
 app.route("/api", apiRoutes);
-
-// Static files: always revalidate, so browsers never run stale JavaScript after an update.
-app.use("*", async (c, next) => {
-  await next();
-  if (!c.req.path.startsWith("/api/")) c.res.headers.set("Cache-Control", "no-cache");
-});
 
 app.use("/vendor/*", async (c, next) => {
   const allowed = VENDOR_PACKAGES.some(pkg => c.req.path.startsWith(`/vendor/${pkg}/`));

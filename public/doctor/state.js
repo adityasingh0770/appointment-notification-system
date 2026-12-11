@@ -9,13 +9,16 @@ export const state = {
     queue: [],          // waiting patients in calling order, with position + estimated wait
     consultMinutes: null, // typical consultation length used for the estimates
     filter: "All",      // table filter: All | Waiting | Called | Completed
+    activity: [], delivery: null, sessionExpired: false,
     live: null          // WebSocket handle from connectLive()
 };
 
-export function applySnapshot({ appointments, current, consultMinutes: minutes }) {
+export function applySnapshot({ appointments, current, consultMinutes: minutes, activity, delivery }) {
     state.appointments = appointments;
     state.current = current;
     if (minutes) state.consultMinutes = minutes;
+    if (activity) state.activity = activity;
+    if (delivery) state.delivery = delivery;
     refreshQueue();
     render(state);
 }
@@ -32,9 +35,5 @@ export function refreshQueue() {
  */
 export async function syncIfOffline() {
     if (state.live?.isOpen()) return;
-    const appointments = await api.list();
-    const current = appointments
-        .filter(a => a.status === "Called" && a.calledAt)
-        .sort((a, b) => b.calledAt.localeCompare(a.calledAt))[0] ?? null;
-    applySnapshot({ appointments, current });
+    applySnapshot(await api.snapshot());
 }

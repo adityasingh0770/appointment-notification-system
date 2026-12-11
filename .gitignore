@@ -3,3 +3,5 @@ scaffold/output/
 .env
 *.log
 .claude/
+*.access.json
+*.tmp
