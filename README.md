@@ -10,6 +10,10 @@ The doctor console also includes **per-screen display confirmations**, **30-seco
 
 **Repository:** https://github.com/adityasingh0770/appointment-notification-system
 
+**Live demo:** [Home](https://appointment-notification-system-yuaw.onrender.com/) · [Doctor console](https://appointment-notification-system-yuaw.onrender.com/doctor/) · [Waiting-room display](https://appointment-notification-system-yuaw.onrender.com/display/)
+
+For hosted staff sign-in, the deployment owner can copy `STAFF_PIN` from the Render service's **Environment** page. Keep that credential private. Open the display in the signed-in browser, or use **Pair display** for another device.
+
 Built with Node.js, plain HTML/CSS/JavaScript and KeshavSoft libraries (see [KeshavSoft libraries used](#keshavsoft-libraries-used)).
 
 | Doctor interface | Display interface |
