@@ -95,6 +95,9 @@ after(async () => {
 });
 
 test("staff records and full-state sockets require staff access", async () => {
+    const health = await request("GET", "/healthz", undefined, "");
+    assert.equal(health.status, 200);
+    assert.deepEqual(health.body, { status: "ok" });
     assert.equal((await request("GET", appointments, undefined, "")).status, 401);
     assert.equal((await request("GET", "/api/v1/activity", undefined, "")).status, 401);
     assert.equal((await request("POST", appointments, { patientName: "No Access", mobileNumber: "9000000000" }, "")).status, 401);

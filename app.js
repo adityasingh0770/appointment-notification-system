@@ -19,6 +19,7 @@ import {readRows} from "./storage/appointments.js";
 import {activityFeed} from "./api/v1/appointments/history.js";
 import {buildSnapshot} from "./realtime/snapshot.js";
 import {qrShare, shareUrl, ticketState} from "./tickets/service.js";
+import {publicBaseUrl} from "./config/public-url.js";
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(rootDir, "public");
@@ -43,6 +44,7 @@ if (!fs.existsSync(dataFile)) {
 
 const app = new Hono();
 initializeAccess();
+publicBaseUrl(); // Fail at startup if a configured public URL is invalid.
 
 app.use("*", async (c, next) => {
   c.header("Referrer-Policy", "no-referrer");
@@ -50,13 +52,24 @@ app.use("*", async (c, next) => {
   c.header("Cache-Control", c.req.path.startsWith("/api/") ? "no-store" : "no-cache");
   const origin = c.req.header("Origin");
   const allowedOrigins = [new URL(c.req.url).origin];
-  if (process.env.PUBLIC_BASE_URL) allowedOrigins.push(new URL(process.env.PUBLIC_BASE_URL).origin);
+  if (publicBaseUrl()) allowedOrigins.push(publicBaseUrl());
   if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method) && origin && !allowedOrigins.includes(origin)) {
     return c.json({ error: "Cross-origin changes are not allowed." }, 403);
   }
   await next();
 });
 app.use("/api/*", bodyLimit({ maxSize: 16384, onError: c => c.json({ error: "Request body is too large." }, 413) }));
+
+app.get("/healthz", async c => {
+  c.header("Cache-Control", "no-store");
+  try {
+    if (!Array.isArray(await readRows())) throw new Error("Invalid data store");
+    await fs.promises.access(path.dirname(dataFile), fs.constants.W_OK);
+    return c.json({ status: "ok" });
+  } catch {
+    return c.json({ status: "unavailable" }, 503);
+  }
+});
 
 app.get("/api/access/session", c => c.json({ authenticated: Boolean(staffSession(c)) }));
 app.get("/api/access/display-session", c => c.json({ paired: Boolean(displaySession(c)) }));

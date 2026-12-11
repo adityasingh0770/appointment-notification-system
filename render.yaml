@@ -1,0 +1,23 @@
+# Free interview demo: local JSON data resets on host restart/redeploy/spin-down.
+# Use a paid disk-backed service for durable records; see docs/deployment.md.
+services:
+  - type: web
+    name: appointment-notification-system
+    runtime: node
+    repo: https://github.com/adityasingh0770/appointment-notification-system
+    branch: main
+    plan: free
+    numInstances: 1
+    buildCommand: npm ci --omit=dev --ignore-scripts
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: APPOINTMENTS_FILE
+        value: /tmp/clinic-data/appointments.json
+      - key: STAFF_PIN
+        generateValue: true

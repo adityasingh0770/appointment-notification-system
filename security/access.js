@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { randomBytes, randomInt, createHash, timingSafeEqual } from "node:crypto";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { dataUrl } from "../api/v1/appointments/rules.js";
+import { publicBaseUrl } from "../config/public-url.js";
 
 export const accessFile = fileURLToPath(dataUrl) + ".access.json";
 export const hashToken = token => createHash("sha256").update(String(token)).digest("hex");
@@ -34,7 +35,7 @@ function setSession(c, role) {
     persist();
     setCookie(c, `clinic_${role}`, token, {
         httpOnly: true, sameSite: "Strict", path: "/", maxAge: seconds,
-        secure: new URL(process.env.PUBLIC_BASE_URL || c.req.url).protocol === "https:"
+        secure: new URL(publicBaseUrl() || c.req.url).protocol === "https:"
     });
 }
 
