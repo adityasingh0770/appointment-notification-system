@@ -1,14 +1,10 @@
 // Live updates for the display (routed by ws-primitive-bindings via ws-bindings.json).
 import { setConnectionStatus } from "../js/shared/format.js";
 import { render, flashNowCalling } from "./render.js";
-import { announce } from "./notify.js";
+import { announce, cancelAnnouncement } from "./notify.js";
+import { createCallTracker } from "./call-tracker.js";
 
-// A "call" is identified by appointment id + calledAt, so a recall (new calledAt)
-// counts as a new call and is announced again.
-const callKey = (current) => (current ? `${current.id}|${current.calledAt}` : null);
-
-let lastCallKey = null;
-let firstSnapshot = true;
+const trackCall = createCallTracker();
 
 export const actions = {
     onOpen: () => setConnectionStatus(true),
@@ -16,19 +12,23 @@ export const actions = {
     onState: (payload) => {
         render(payload);
 
-        const key = callKey(payload.current);
-        // The first snapshot after loading (or refreshing) the page only restores the
-        // screen; it must not replay the sound for a call that happened earlier.
-        if (!firstSnapshot && key && key !== lastCallKey) {
+        const call = trackCall(payload);
+        if (call.announce) {
             flashNowCalling();
             announce(payload.current);
+        } else if (call.changed) {
+            cancelAnnouncement();
         }
-        firstSnapshot = false;
-        lastCallKey = key;
     },
 
-    onClose: () => setConnectionStatus(false),
-    onError: () => setConnectionStatus(false)
+    onClose: () => {
+        cancelAnnouncement();
+        setConnectionStatus(false);
+    },
+    onError: () => {
+        cancelAnnouncement();
+        setConnectionStatus(false);
+    }
 };
 
 export default actions;

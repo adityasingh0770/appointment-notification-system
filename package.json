@@ -11,7 +11,7 @@
   "scripts": {
     "start": "node app.js",
     "scaffold": "node scaffold/scaffold.js",
-    "test": "node --test test/app.test.js"
+    "test": "node --test"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",
