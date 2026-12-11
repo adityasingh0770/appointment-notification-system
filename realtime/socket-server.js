@@ -5,6 +5,7 @@ import { DeliveryMonitor } from "./delivery-monitor.js";
 import { readRows } from "../storage/appointments.js";
 import { sessionFromCookies, sessionByHash, hashToken } from "../security/access.js";
 import { ticketState } from "../tickets/service.js";
+import { publicBaseUrl } from "../config/public-url.js";
 
 let wss = null;
 const delivery = new DeliveryMonitor();
@@ -40,7 +41,7 @@ export function attachRealtime(httpServer) {
         server: httpServer, path: "/ws", maxPayload: 4096,
         verifyClient: ({ req }) => {
             const origins = [`http${req.socket.encrypted ? "s" : ""}://${req.headers.host}`];
-            if (process.env.PUBLIC_BASE_URL) origins.push(new URL(process.env.PUBLIC_BASE_URL).origin);
+            if (publicBaseUrl()) origins.push(publicBaseUrl());
             if (req.headers.origin && !origins.includes(req.headers.origin)) return false;
             const role = new URL(req.url, "http://local").searchParams.get("role") ?? "staff";
             if (role === "ticket") return true;

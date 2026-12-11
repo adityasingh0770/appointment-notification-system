@@ -2,10 +2,11 @@ import QRCode from "qrcode";
 import { hashToken, newToken } from "../security/access.js";
 import { activeRows } from "../storage/appointments.js";
 import { UNDO_WINDOW_MS } from "../api/v1/appointments/history.js";
+import { publicBaseUrl } from "../config/public-url.js";
 import { buildQueue, consultMinutes, DEFAULT_CONSULT_MINUTES } from "../public/js/shared/queue.js";
 
 export function shareUrl(c, path, token) {
-    const base = process.env.PUBLIC_BASE_URL || new URL(c.req.url).origin;
+    const base = publicBaseUrl() || new URL(c.req.url).origin;
     const url = new URL(path, base);
     url.hash = token;
     return url.href;

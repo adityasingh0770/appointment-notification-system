@@ -18,6 +18,8 @@ Built with Node.js, plain HTML/CSS/JavaScript and KeshavSoft libraries (see [Kes
 
 More screenshots are in [`screenshots/`](screenshots/): the home page, the display in English + Hindi mode, and the display's "Enable sound" prompt.
 
+**Hosting:** [Deploy the free interview demo to Render](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Fadityasingh0770%2Fappointment-notification-system). See [deployment instructions and storage limits](docs/deployment.md). The free service's JSON data resets on host restarts; durable records need persistent disk storage.
+
 ---
 
 ## Installation and running
@@ -59,7 +61,7 @@ Settings, all optional:
 | `PORT` env var | `3000` | HTTP and WebSocket port |
 | `APPOINTMENTS_FILE` env var | `data/appointments.json` | Location of the JSON data file |
 | `STAFF_PIN` env var | Random PIN printed at startup | Staff sign-in; the configured value is not printed |
-| `PUBLIC_BASE_URL` env var | Request origin | Reachable origin used for ticket and display-pairing QR links |
+| `PUBLIC_BASE_URL` env var | Render's `RENDER_EXTERNAL_URL`, otherwise request origin | Reachable origin used for HTTPS, QR links and browser/WebSocket origin checks |
 | `/display/?screen=Hall%20B` | — | Label shown on a display, for clinics with several screens |
 | `/display/?sound=off` | — | Silent display: skips the "Enable sound" prompt |
 
@@ -126,6 +128,7 @@ Browser: Doctor (/doctor/)                         Browser: Display (/display/) 
 - **Validation on both sides.** The name must be 2–60 characters (extra spaces are trimmed). The mobile must be exactly 10 digits (spaces and dashes are removed). Status must be Waiting, Called or Completed. Only name, mobile, priority and status can be changed through the API (plus `skip`); `id`, `appointmentNo` and the timestamps are set by the server.
 - **Auto-reconnect.** If the server restarts, screens show "Reconnecting…", retry with backoff (1s → 10s) and resync automatically.
 - **Prototype scope.** One Node process and a shared staff PIN keep the implementation small. Real records should use a private `APPOINTMENTS_FILE` outside the Git checkout. When HTTPS is terminated by a reverse proxy, set `PUBLIC_BASE_URL` to the external HTTPS origin; this also enables Secure session cookies.
+- **Hosting health check.** `/healthz` verifies readable JSON and a writable data directory, returning only `ok` or `unavailable`. Render's public HTTPS URL is detected automatically; another reverse proxy can use `PUBLIC_BASE_URL`. See [deployment details](docs/deployment.md).
 
 ### Data model (`data/appointments.json`)
 
